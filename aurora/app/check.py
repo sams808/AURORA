@@ -151,6 +151,9 @@ class CheckPerspective(QWidget):
         self._queue_dirty = False
         self._probed_holders: set = set()     # holders probed automatically for the queue (once each)
         self._load_errors: dict[str, str] = {}  # sid -> why its stack could not be read (queue rows say so)
+        self._row_errors: dict = {}             # row cache key -> why its detector windows could not be read
+        self._watching: set[str] = set()        # job keys whose end already refreshes the queue (one callback each)
+        self._refresh_pending = False           # a refresh is scheduled (finished jobs share it)
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 14, 16, 14)
         root.setSpacing(12)
@@ -428,6 +431,8 @@ class CheckPerspective(QWidget):
         self._rows, self._row_cache, self._probed_holders = [], {}, set()
         self._seen = set(self.session.ui_items(SEEN_KEY))     # the queue is saved with the session and kept by Reload
         self._load_errors = {}
+        self._row_errors = {}
+        self._watching = set()
         try:
             self._results = qc.load_qc(project) if project is not None else {}
         except (OSError, ValueError) as err:
@@ -828,13 +833,12 @@ class CheckPerspective(QWidget):
                 row.state, row.error = "error", f"the stack could not be read: {self._load_errors[it.sid]}"
                 return row
             row.state = "loading"
-            jobs.of(self).submit(f"stack:{it.sid}", lambda cb, s=it.sid: ses.stack(s, progress=cb),
-                                 on_done=lambda _sd: self._refresh_queue(),
-                                 on_failed=lambda t, s=it.sid: self._stack_failed(s, t), label="reading the stack",
-                                 taskbar=self.taskbar)
+            self._submit_once(f"stack:{it.sid}", lambda cb, s=it.sid: ses.stack(s, progress=cb),
+                              on_done=lambda _sd: self._request_refresh(),
+                              on_failed=lambda t, s=it.sid: self._stack_failed(s, t), label="reading the stack")
             return row
         row.n_total = sd.n_pix
-        if st.i0_source == "good" and not ses.ensure_good_i0(self, self._refresh_queue, taskbar=self.taskbar):
+        if st.i0_source == "good" and not ses.ensure_good_i0(self, self._request_refresh, taskbar=self.taskbar):
             row.state = "loading"                         # the good-I0 scans are read in a job, then the row
             return row
         scan = ses.scan_of(it.sid)
@@ -847,12 +851,16 @@ class CheckPerspective(QWidget):
         good = ses.good_curve_for(sd.E) if st.i0_source == "good" else None
         args = dict(project=ses.project, scan=scan, good_curve=good)
         if st.roi:                                     # per-detector windows: read from the raw folders, off the GUI thread
+            if key in self._row_errors:
+                row.state, row.error = "error", f"the detector windows could not be read: {self._row_errors[key]}"
+                return row
             row.state = "loading"
             z2, st2 = copy.deepcopy(zone), copy.deepcopy(st)
-            jobs.of(self).submit(f"checkrow:{it.holder}:{it.zone_id}:{it.sid}",
-                                 lambda cb: export.john_frame(z2, it.sid, sd, st2, progress=cb, **args),
-                                 on_done=lambda fr, k=key, f=flags, s=sd, p=ses.project: self._frame_done(k, fr, s, f, p),
-                                 label="reading the detector windows", taskbar=self.taskbar)
+            self._submit_once(f"checkrow:{it.holder}:{it.zone_id}:{it.sid}",
+                              lambda cb: export.john_frame(z2, it.sid, sd, st2, progress=cb, **args),
+                              on_done=lambda fr, k=key, f=flags, s=sd, p=ses.project: self._frame_done(k, fr, s, f, p),
+                              on_failed=lambda t, k=key, p=ses.project: self._frame_failed(k, t, p),
+                              label="reading the detector windows")
             return row
         try:
             fr = export.john_frame(zone, it.sid, sd, st, **args)
@@ -863,16 +871,49 @@ class CheckPerspective(QWidget):
         self._row_cache[key] = (row.frame, row.messages)
         return row
 
+    def _submit_once(self, key: str, fn, on_done, on_failed, label: str) -> None:
+        """A row's job, with ONE callback that refreshes the queue. Every refresh asks again for the rows still
+        loading: attaching a callback each time made each finished job refresh the queue once per refresh before it
+        (2**n refreshes for n rows; 15 rows froze Check on 'reading' for days, AURORA 0.4.2)."""
+        mgr = jobs.of(self)
+        job = mgr.job(key)
+        if key in self._watching and job is not None and job.is_running():
+            return
+        job = mgr.submit(key, fn, on_done=on_done, on_failed=on_failed, label=label, taskbar=self.taskbar)
+        self._watching.add(key)
+        job.add_callbacks(on_end=lambda _state, k=key: self._watching.discard(k))
+
+    def _request_refresh(self) -> None:
+        """One queue refresh for every job that ended meanwhile (they share it), on the next turn of the event loop."""
+        if self._refresh_pending:
+            return
+        self._refresh_pending = True
+
+        def run():
+            self._refresh_pending = False
+            self._refresh_queue()
+        call_later(self, run)
+
     def _stack_failed(self, sid: str, details: str) -> None:
         lines = [ln for ln in (details or "").strip().splitlines() if ln.strip()]
         self._load_errors[sid] = lines[-1] if lines else "unknown error"
-        self._refresh_queue()
+        self._request_refresh()
 
     def _frame_done(self, key, fr, sd, flags, project=None) -> None:
         if project is not None and not self._is_open(project):
             return
         self._row_cache[key] = (fr, qc.check_zone(fr.traces, sd, flags))
-        self._refresh_queue()
+        self._request_refresh()
+
+    def _frame_failed(self, key, details: str, project=None) -> None:
+        """The detector windows of a row could not be read (a raw folder missing or unreadable): the row says why
+        instead of 'reading' for ever."""
+        if project is not None and not self._is_open(project):
+            return
+        lines = [ln for ln in (details or "").strip().splitlines() if ln.strip()]
+        self._row_errors[key] = lines[-1] if lines else "unknown error"
+        log.warning("check row not read: %s", self._row_errors[key])
+        self._request_refresh()
 
     def _refresh_queue(self) -> None:
         """Rebuild the queue rows from session.check_queue: frames and messages (cached), the first verdict of a new

@@ -1,10 +1,14 @@
 """One AURORA at a time edits a project: the lock file <root>/.aurora/session.lock.
 
-The lock says who has the project open for editing: {'pid', 'host', 'user', 'app', 'since', 'time', 'token'} (JSON,
+The lock says who has the project open for editing: {'pid', 'host', 'machine', 'user', 'app', 'since', 'time', 'token'} (JSON,
 times in seconds since the epoch, so a move to another time zone changes nothing). The first AURORA to open a project
 takes the lock; a second one (another process on this computer, or another computer on a shared folder) finds it live
 and opens the session read-only, naming the holder. A lock is stale, and taken over, when its process is gone (same
-computer) or when its holder has not refreshed it for LOCK_STALE_S (a holder refreshes it every LOCK_REFRESH_S). The
+computer) or when its holder has not refreshed it for LOCK_STALE_S (a holder refreshes it every LOCK_REFRESH_S).
+'This computer' is decided by `machine`, a digest of the computer's own id (macOS IOPlatformUUID, Windows MachineGuid,
+Linux machine-id), not by the host name: a Mac's host name follows the network it is on, so after a crash the lock
+of the dead process looked like another computer's and the project opened read-only for up to LOCK_STALE_S. A lock
+without `machine` (AURORA 0.4.2 and earlier) is compared by host name, as before. The
 holder checks that the lock is still its own before every save, so a session whose lock was taken over stops saving
 instead of overwriting the other one's work.
 
@@ -16,10 +20,12 @@ from __future__ import annotations
 import datetime as dt
 import errno
 import getpass
+import hashlib
 import json
 import logging
 import os
 import socket
+import sys
 import time
 import uuid
 from dataclasses import dataclass
@@ -46,6 +52,45 @@ def _user() -> str:
         return getpass.getuser()
     except Exception:                   # noqa: BLE001  no login name (a service account): not needed to lock
         return ""
+
+
+_MACHINE: list = []
+
+
+def _machine() -> str:
+    """A digest of this computer's own id, the same on every network and for every account; '' when none is found.
+    Only the digest is written in the lock (the project folder may be shared)."""
+    if _MACHINE:
+        return _MACHINE[0]
+    raw = ""
+    try:
+        if sys.platform == "darwin":
+            import subprocess
+            out = subprocess.run(["/usr/sbin/ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True,
+                                 text=True, timeout=5).stdout
+            for line in out.splitlines():
+                if "IOPlatformUUID" in line:
+                    raw = line.split("=", 1)[-1].strip().strip('"')
+                    break
+        elif os.name == "nt":
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0,
+                                winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as k:
+                raw = str(winreg.QueryValueEx(k, "MachineGuid")[0])
+        else:
+            for f in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+                try:
+                    raw = Path(f).read_text(encoding="ascii").strip()
+                except OSError:
+                    continue
+                if raw:
+                    break
+    except Exception as err:            # noqa: BLE001  no id: the host name decides, as before
+        log.info("no machine id (%s): locks compare host names", err)
+        raw = ""
+    digest = hashlib.sha256(("aurora-lock:" + raw).encode("utf-8")).hexdigest()[:24] if raw else ""
+    _MACHINE.append(digest)
+    return digest
 
 
 def pid_alive(pid: int) -> bool:
@@ -88,6 +133,7 @@ class LockInfo:
     pid: int = 0
     host: str = ""
     user: str = ""
+    machine: str = ""                   # digest of the computer's id (_machine); '' in older locks
     app: str = ""
     since: float = 0.0
     time: float = 0.0
@@ -100,15 +146,20 @@ class LockInfo:
             d = json.loads(Path(path).read_bytes().decode("utf-8-sig"))
             return cls(pid=int(d.get("pid", 0)), host=str(d.get("host", "")), user=str(d.get("user", "")),
                        app=str(d.get("app", "")), since=float(d.get("since", 0)), time=float(d.get("time", 0)),
-                       token=str(d.get("token", "")))
+                       token=str(d.get("token", "")), machine=str(d.get("machine", "")))
         except (OSError, ValueError, TypeError, AttributeError):
             return None
 
     def to_bytes(self) -> bytes:
         return json.dumps({"pid": self.pid, "host": self.host, "user": self.user, "app": self.app,
-                           "since": self.since, "time": self.time, "token": self.token}, indent=1).encode("utf-8")
+                           "since": self.since, "time": self.time, "token": self.token, "machine": self.machine},
+                          indent=1).encode("utf-8")
 
     def here(self) -> bool:
+        """Whether the holder runs on this computer: by machine id when both have one, else by host name."""
+        mine = _machine()
+        if self.machine and mine:
+            return self.machine == mine
         return self.host.lower() == _host().lower()
 
     def stale(self, now: float | None = None) -> bool:
@@ -158,7 +209,7 @@ class ProjectLock:
         path.parent.mkdir(parents=True, exist_ok=True)
         now = time.time()
         mine = LockInfo(pid=os.getpid(), host=_host(), user=_user(), app=app, since=now, time=now,
-                        token=uuid.uuid4().hex)
+                        token=uuid.uuid4().hex, machine=_machine())
         for _attempt in range(3):
             try:
                 fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)

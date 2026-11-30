@@ -1073,6 +1073,9 @@ class ReducePerspective(QWidget):
         key = f"windows:{sd.id}:{xw.key(roi)}"
         if key in self._window_failed:
             return True                                 # read once and failed: zone_sums falls back with a note
+        running = jobs.of(self).job(key)
+        if running is not None and running.is_running():
+            return False                                # its one redraw callback is attached: never one per call
         jobs.of(self).submit(key, lambda cb, s=sd, w=dict(roi): xw.stack_window_counts(s, w, cb),
                              on_done=lambda _wc: (self.redraw_map(), self.update_preview()),
                              on_failed=lambda t, k=key: self._windows_failed(k, t),

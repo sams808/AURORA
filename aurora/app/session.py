@@ -78,7 +78,10 @@ BACKUP_DIR = "backups"
 NEWER_SCHEMA_TEXT = "written by a newer AURORA: edits here are not saved; export them to a file"
 READ_ONLY_TEXT = "this session is read-only: edits here are not saved; export them to a file"
 LOCKED_TEXT = ("this project is open in another AURORA ({who}): this window is read-only, edits here are not saved; "
-               "close the other one, then Reload")
+               "close the other one, then Reload{free}")
+# the lock of an AURORA that stopped without closing (a crash, a forced quit) on another computer is freed this long
+# after its last refresh (aurora.core.io.lock.LOCK_STALE_S); on this computer it is freed at once
+LOCKED_FREE_TEXT = " (if no other AURORA is open, Reload after {at}: the lock left by one that stopped is freed then)"
 UNWRITABLE_TEXT = "the session cannot be saved here: {why}. Edits here are not saved; export them to a file"
 # Easy mode, a beamtime folder AURORA cannot write: the window's banner offers the working folder (M04, S-31)
 FOLDER_READ_ONLY_EASY = ("This beamtime folder is read-only: choose a working folder (the banner above) to keep your "
@@ -245,6 +248,16 @@ def _geometry(z: Zone) -> tuple:
             tuple(r(p) for p in z.epolys))
 
 
+def _lock_free_text(other) -> str:
+    """' (if no other AURORA is open, Reload after 14:32: …)' for a holder whose lock is freed by its age, else ''."""
+    from aurora.core.io.lock import LOCK_STALE_S
+    t = getattr(other, "time", 0) or 0
+    if not t:
+        return ""
+    at = dt.datetime.fromtimestamp(t + LOCK_STALE_S + 1)
+    return LOCKED_FREE_TEXT.format(at=at.strftime("%H:%M"))
+
+
 class Session(QObject):
     project_changed = Signal(object)        # Project
     zones_changed = Signal()                # any zone edit
@@ -292,6 +305,7 @@ class Session(QObject):
         self._generation = 0                            # +1 at every project open: a stack read for the previous one
         self._cache_lock = threading.Lock()             # is never stored (stack() runs in a worker)
         self._good_unreadable: dict[str, str] = {}      # good-I0 sid -> why it could not be read (not tried again)
+        self._good_waiters: list = []                   # on_ready callbacks of the running good-I0 read
         # saving
         self._dirty = False
         self._user_edits = False                        # dirty through an edit of the user (not only a stack load)
@@ -636,7 +650,7 @@ class Session(QObject):
         try:
             lock, other = ProjectLock.acquire(self.project.work_root, f"AURORA {__version__}")
             if lock is None:
-                text = LOCKED_TEXT.format(who=other.describe())
+                text = LOCKED_TEXT.format(who=other.describe(), free=_lock_free_text(other))
             elif self.session_file.exists() and not os.access(self.session_file, os.W_OK):
                 lock.release()
                 raise PermissionError(errno.EACCES, "session.json is a read-only file", str(self.session_file))
@@ -1606,6 +1620,13 @@ class Session(QObject):
         if not missing:
             return True
         from aurora.app import jobs
+        running = jobs.of(widget).job("stacks:good-i0")
+        if running is not None and running.is_running():
+            if any(w == on_ready for w in self._good_waiters):
+                return False                            # already called once the read ends: never twice
+        else:
+            self._good_waiters = []
+        self._good_waiters.append(on_ready)
 
         def read(cb) -> dict[str, str]:
             n, failed = len(missing), {}
@@ -1626,6 +1647,8 @@ class Session(QObject):
             for sid, why in failed.items():
                 log.warning("good-I0 stack %s left out: %s", sid, why)
             self._good_unreadable.update(failed)
+            if on_ready in self._good_waiters:
+                self._good_waiters.remove(on_ready)
             on_ready()
         jobs.of(widget).submit("stacks:good-i0", read, on_done=done, label="reading the good-I0 scans", taskbar=taskbar)
         return False

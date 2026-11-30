@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.3 (2026-11-30)
+- Check no longer stays on "reading" for ever with many spectra on custom detector windows. Each queue refresh
+  attached one more "refresh when done" callback to every detector-window read still running, so each finished read
+  refreshed the queue once per refresh before it: 2^n refreshes for n rows. With 17 rows over 6 scans (a real
+  beamtime) Check never finished; it now reads them in 2 to 3 minutes, with one refresh for the reads that end
+  together. The same holds for the good-I0 read and Reduce's XRF-window read.
+- A detector-window read that fails shows its reason in the row, instead of "reading".
+- After a crash or a forced quit, the project lock of the stopped AURORA is recognised as this computer's by a
+  machine id, not by the host name, which on a Mac changes with the network ('….local', '….lan'). Before, the
+  project could open read-only for up to 10 minutes; the read-only note now also says when such a lock is freed.
+
 ## 0.4.2 (2026-11-12)
 - macOS: the one-line install. In Terminal, `curl -fsSL https://raw.githubusercontent.com/sams808/AURORA/main/packaging/install_mac.sh | bash`
   downloads the latest release for the Mac's chip, checks its checksum and signature, installs AURORA in Applications
