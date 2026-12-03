@@ -117,10 +117,15 @@ def test_the_author_appears_only_by_full_name(published):
     assert authors == ["John Bussey", "Sami Soudani"], authors
     author = next(a for a in authors if a.endswith("Soudani"))           # read, so this file does not trip its own scan
     first, last = author.split()[0], author.split()[-1]
-    bare = re.compile(rf"(?<![A-Za-z0-9]){re.escape(first)}(?![A-Za-z0-9])(?!\s+{re.escape(last)})")
+    # the citation formats write the name apart: 'Soudani, Sami' (Zenodo) and 'given-names: Sami' (CITATION.cff)
+    bare = re.compile(rf"(?<![A-Za-z0-9])(?<!{re.escape(last)}, )(?<!given-names: ){re.escape(first)}(?![A-Za-z0-9])"
+                      rf"(?!\s+{re.escape(last)})")
     hits = [f"{rel}:{i}" for rel, text in _texts(published).items()
             for i, line in enumerate(text.splitlines(), 1) if bare.search(line)]
     assert not hits, f"the author's first name outside the full credit name: {hits[:20]}"
+    for ok in (f"{last}, {first}", f"    given-names: {first}", f"{first} {last}"):
+        assert not bare.search(ok), ok
+    assert bare.search(f"{first}'s rule") and bare.search(f"given-names: {first}x {first}")
 
 
 # ----------------------------------------------------------------------------- 2. the local deny-list
