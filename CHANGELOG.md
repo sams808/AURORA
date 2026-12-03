@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.5 (2026-12-03)
+- A guide for AI assistants that read the repository or drive AURORA: `aurora/resources/docs/AI_GUIDE.md`, also under
+  Help > Guide for AI assistants and printed by `aurora ai-guide` (`--path` prints where it is); `llms.txt` at the
+  repository root points to it. It states every parameter with its default, the limitations, and the order of checks
+  for accurate spectra; its Python example runs in the tests.
+- Release on Zenodo: `CITATION.cff` and `.zenodo.json` (authors Sami Soudani and John Bussey, MIT, references).
+- Credits: acknowledgements (NOME laboratory, Washington State University; U.S. Department of Energy funding; XrayDB and
+  its database), how to cite AURORA, and the SGM beamline's acknowledgement statement for papers with CLS data.
+- Manual, command line: `aurora report` reads and writes the beamtime folder (not a working folder) and prints the PDF
+  path; `--out` goes after `report`.
+
 ## 0.4.4 (2026-12-02)
 - Check and Compare lists: Ctrl-click or Shift-click (⌘-click on a Mac) selects several rows; drag them to reorder,
   or use ▲ / ▼ (Alt+Up / Alt+Down), which now move every selected row; **Remove selected** (Delete, or the Mac

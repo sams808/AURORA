@@ -25,6 +25,8 @@ DOCS = [
     ("MANUAL.md", "Manual", "every control, the files read and written, troubleshooting"),
     ("TUTORIALS.md", "Tutorials", "walkthroughs on the demo beamtime, then the real-beamtime recipe"),
     ("INSTALL.md", "Installation and sharing", "installers, macOS and Windows notes, where things are stored"),
+    ("AI_GUIDE.md", "Guide for AI assistants", "for an AI that reads or drives AURORA: every parameter, default and "
+                                               "limitation, and what to check for accurate spectra"),
 ]
 
 

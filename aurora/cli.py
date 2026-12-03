@@ -238,6 +238,16 @@ def cmd_demo(folder: Path) -> int:
     return 0
 
 
+def cmd_ai_guide(path_only: bool) -> int:
+    """The guide written for AI assistants (aurora/resources/docs/AI_GUIDE.md): printed, or only its path."""
+    from aurora import resources_dir
+    guide = resources_dir() / "docs" / "AI_GUIDE.md"
+    if not guide.is_file():
+        raise FileNotFoundError(f"the AI guide is missing from this installation ({guide})")
+    print(guide if path_only else guide.read_text(encoding="utf-8"))
+    return 0
+
+
 def cmd_distcheck() -> int:
     """Smoke test of a frozen build: build a synthetic project, open the window offscreen, read it back. Its temporary
     folder is removed at the end, on every OS (a file still held is retried, then named)."""
@@ -285,7 +295,7 @@ def _remove_tree(path: Path) -> bool:
     return False
 
 
-COMMANDS = ("gui", "project", "scan", "report", "demo")
+COMMANDS = ("gui", "project", "scan", "report", "demo", "ai-guide")
 
 
 def _as_gui_path(argv: list[str]) -> list[str]:
@@ -310,6 +320,7 @@ def build_parser() -> argparse.ArgumentParser:
                "  aurora demo <folder>            write the synthetic demo beamtime of the tutorials\n"
                "  aurora project <beamtime>       list its days, holders and scans\n"
                "  aurora report <beamtime>        build the report from the zones saved in AURORA\n"
+               "  aurora ai-guide                 the guide for AI assistants (Markdown)\n"
                "  aurora <command> --help         the options of one command")
     p.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}",
                    help="print the version and exit")
@@ -322,7 +333,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--keep", action="store_true", help="with --selftest: keep the temporary folder")
     p.add_argument("--no-gui", action="store_true", help="with --selftest: core checks only")
     p.add_argument("-v", "--verbose", action="store_true", help="print the log messages too, not only the warnings")
-    sub = p.add_subparsers(dest="cmd", metavar="{gui,project,scan,report,demo}",
+    sub = p.add_subparsers(dest="cmd", metavar="{gui,project,scan,report,demo,ai-guide}",
                            help="a command (default: gui, which also opens a folder or .h5 given alone)")
     g = sub.add_parser("gui", help="open the application (default)")
     g.add_argument("project", nargs="?", type=Path, help="a beamtime folder, a loose folder of scans or a scan's .h5 file")
@@ -351,6 +362,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--dpi", type=int, help="resolution of the figure PNGs (default: the preset's, 600 final, 110 draft)")
     dm = sub.add_parser("demo", help="create a small synthetic beamtime folder (the tutorials use it)")
     dm.add_argument("folder", type=Path, help="where to write the demo beamtime")
+    ai = sub.add_parser("ai-guide", help="print the guide for AI assistants: how AURORA works, every parameter and "
+                                         "default, the limitations and what to check for accurate spectra")
+    ai.add_argument("--path", action="store_true", help="print only where the guide file is")
     return p
 
 
@@ -375,6 +389,8 @@ def main(argv: list[str] | None = None) -> int:
             return _guarded(name, cmd_report, args)
         if args.cmd == "demo":
             return _guarded(name, cmd_demo, args.folder)
+        if args.cmd == "ai-guide":
+            return _guarded(name, cmd_ai_guide, args.path)
         from aurora.app.main import run
         try:
             return run(getattr(args, "project", None))

@@ -1,0 +1,30 @@
+# AURORA
+
+> Desktop application (Windows, macOS; Python 3.11+, PySide6) for soft X-ray XAS and XRF spectromicroscopy data of the
+> SGM beamline at the Canadian Light Source: survey maps, zones drawn on the sample, reduction of four-detector
+> fluorescence (PFY, IPFY) and electron-yield (TEY) stacks to XANES spectra, quality checks, normalisation, LCF,
+> PCA, MCR-ALS, ITFA, peak fits, XRF maps and reports. MIT licence. Raw data are only ever read.
+
+Start with the guide written for AI assistants: it states every parameter and default, the limitations, the order
+of checks for accurate spectra, and a tested headless Python example. `aurora ai-guide` prints it.
+
+## Docs
+
+- [Guide for AI assistants](aurora/resources/docs/AI_GUIDE.md): how AURORA works, all parameters, limitations, accuracy
+- [Manual](aurora/resources/docs/MANUAL.md): every control, files read and written, troubleshooting
+- [User guide](aurora/resources/docs/USER_GUIDE.md): the short guide, one section per perspective
+- [Tutorials](aurora/resources/docs/TUTORIALS.md): walkthroughs on the demo beamtime (`aurora demo <folder>`)
+- [Glossary](aurora/resources/docs/GLOSSARY.md): the words AURORA uses
+- [Installation](aurora/resources/docs/INSTALL.md): installers, macOS and Windows notes, where things are stored
+- [Developer notes](docs/DEVELOPER.md): layout of the code, tests, builds, releases
+
+## Code
+
+- `aurora/core/`: no Qt; data model, readers, reduction, checks, compare, fit, maps, report
+- `aurora/app/`: the PySide6 application
+- `aurora/cli.py`: the command line
+
+## Credits and citation
+
+- [CREDITS.md](CREDITS.md): lineage, acknowledgements, the CLS acknowledgement for papers with SGM data
+- [CITATION.cff](CITATION.cff): cite the Zenodo DOI of the version used

@@ -1,0 +1,78 @@
+cff-version: 1.2.0
+message: >-
+  If you use AURORA in published work, please cite the version you used (the
+  Zenodo DOI of that release). Papers with data measured at the Canadian Light
+  Source also carry the CLS acknowledgement given in CREDITS.md.
+title: "AURORA: soft X-ray XAS and XRF stack analysis for the SGM beamline"
+abstract: >-
+  A desktop application (Windows, macOS) for the spectromicroscopy data of the
+  SGM beamline at the Canadian Light Source: survey maps, zones drawn on the
+  sample, reduction of four-detector fluorescence and total electron yield
+  stacks to XANES spectra, quality checks (saturation, I0 validity, detector
+  consistency), comparison and normalisation, linear combination fitting,
+  PCA, MCR-ALS, ITFA, peak decomposition, XRF maps and holder reports. AURORA
+  is version 2 of John Bussey's SGM XAS GUI, based on James J. Dynes' SGM
+  notebooks, with the beamtime reporting pipeline of Sami Soudani.
+type: software
+authors:
+  - family-names: Soudani
+    given-names: Sami
+    orcid: "https://orcid.org/0009-0001-9301-2566"
+    affiliation: >-
+      Nuclear, Optical, Magnetic, and Electronic Materials Laboratory (NOME),
+      School of Mechanical and Materials Engineering, Washington State University
+  - family-names: Bussey
+    given-names: John
+    orcid: "https://orcid.org/0000-0002-3760-5914"
+    affiliation: Washington State University
+version: 0.4.5
+date-released: "2026-12-03"
+license: MIT
+repository-code: "https://github.com/sams808/AURORA"
+url: "https://github.com/sams808/AURORA"
+keywords:
+  - X-ray absorption spectroscopy
+  - XANES
+  - soft X-ray
+  - X-ray fluorescence
+  - spectromicroscopy
+  - synchrotron
+  - Canadian Light Source
+  - SGM beamline
+  - linear combination fitting
+  - MCR-ALS
+references:
+  - type: software
+    title: SGM_Beamline_Analysis
+    authors:
+      - family-names: Dynes
+        given-names: James J.
+      - name: SGM beamline staff, Canadian Light Source
+    repository-code: "https://github.com/Beamlines-CanadianLightSource/SGM_Beamline_Analysis"
+    notes: >-
+      Jupyter notebooks on which AURORA's raw-data loading, SDD calibration,
+      hypercube maps, clustering, PyMca exports and stitching are based. No
+      code from them is included in AURORA.
+  - type: software
+    title: XrayDB
+    authors:
+      - family-names: Newville
+        given-names: Matthew
+    repository-code: "https://github.com/xraypy/XrayDB"
+    notes: Edge and emission-line energies.
+  - type: article
+    title: "A new atomic database for X-ray spectroscopic calculations"
+    authors:
+      - family-names: Elam
+        given-names: W. T.
+      - family-names: Ravel
+        given-names: B. D.
+      - family-names: Sieber
+        given-names: J. R.
+    journal: "Radiation Physics and Chemistry"
+    volume: 63
+    issue: 2
+    start: 121
+    end: 128
+    year: 2002
+    doi: 10.1016/S0969-806X(01)00227-4

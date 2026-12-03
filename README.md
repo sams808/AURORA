@@ -5,7 +5,7 @@ application for Windows and macOS.
 
 AURORA is version 2 of John Bussey's SGM XAS GUI, based on James J. Dynes' SGM_Beamline_Analysis notebooks.
 
-Status 0.4.4 (2026-12-02): every perspective is in place (Home, Survey, Reduce, Check, Compare, Fit, Maps, Report).
+Status 0.4.5 (2026-12-03): every perspective is in place (Home, Survey, Reduce, Check, Compare, Fit, Maps, Report).
 AURORA starts in **Easy mode**, the basic path of John Bussey's GUI (open the beamtime, draw the samples, check the
 spectra, compare, fit with LCF, build the report) in plain words, for people new to X-ray absorption: a glossary
 (Help > Glossary), a *Getting started* row on Home and a quick start in the user guide. **Advanced mode** (View >
@@ -97,8 +97,21 @@ AURORA is version 2 of John Bussey's SGM XAS GUI (Washington State University), 
 - **SGM_Beamline_Analysis** by **James J. Dynes and the SGM beamline staff**, Canadian Light Source (github.com/Beamlines-CanadianLightSource/SGM_Beamline_Analysis): the notebook toolkit for raw-data parsing, SDD calibration, alignment, the hypercube dashboard, PCA and clustering, PyMca export and stitching. The original notebooks are on GitHub: https://github.com/Beamlines-CanadianLightSource/SGM_Beamline_Analysis.
 - **sgm_report**, the beamtime reporting pipeline by **Sami Soudani**, Washington State University: survey pad detection, plate layouts, fixed ROI bins, per-SDD checks, saturation detection and holder reports.
 
-Edge and emission-line energies come from xraydb. Data acquired at the SGM beamline of the Canadian Light Source.
-The full credits text is in `CREDITS.md`.
+Edge and emission-line energies come from xraydb. AURORA is written for data acquired at the SGM beamline of the
+Canadian Light Source; it was developed in the NOME laboratory, Washington State University, with funding from the
+U.S. Department of Energy. The full credits text, the acknowledgements and the CLS statement for papers with SGM data
+are in `CREDITS.md`.
+
+## Citing
+
+Cite the version you used through its Zenodo DOI; `CITATION.cff` (GitHub's "Cite this repository") and
+`.zenodo.json` hold the metadata. Authors: Sami Soudani, John Bussey.
+
+## For AI assistants
+
+`aurora/resources/docs/AI_GUIDE.md` explains, for an AI that reads this repository or drives the application, how
+AURORA works, every parameter and default, the limitations, and what to check to get accurate spectra. `aurora
+ai-guide` prints it; `llms.txt` points to it.
 
 Licence: MIT (`LICENSE`), copyright 2026 John Bussey and Sami Soudani. The installers carry `THIRD_PARTY_LICENSES.txt` for the bundled packages; Qt for Python is
 used under the LGPL-3.0. Help > Licences shows all of them.

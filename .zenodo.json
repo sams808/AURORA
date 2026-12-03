@@ -1,0 +1,58 @@
+{
+  "title": "AURORA: soft X-ray XAS and XRF stack analysis for the SGM beamline",
+  "upload_type": "software",
+  "description": "<p>AURORA is a desktop application (Windows and macOS) for the spectromicroscopy data of the SGM beamline at the Canadian Light Source. It reads the beamline's raw scans (survey maps and energy stacks with four silicon drift detectors, total electron yield and I0), lets the user draw zones on the sample, reduces each zone to fluorescence and electron-yield XANES spectra, checks them (detector saturation, I0 validity, detector consistency, spikes), and compares, normalises and fits them (linear combination fitting with bootstrap uncertainties, PCA, MCR-ALS, ITFA, peak decomposition). It also builds XRF and elemental maps, PyMca exports and holder reports. Raw data are only ever read.</p><p>AURORA is version 2 of John Bussey's SGM XAS GUI (Washington State University), based on James J. Dynes' SGM_Beamline_Analysis Jupyter notebooks (Canadian Light Source), and adds the beamtime reporting pipeline of Sami Soudani (Washington State University). No code from the notebooks is included. Edge and emission-line energies come from XrayDB.</p><p>Developed in the Nuclear, Optical, Magnetic, and Electronic Materials Laboratory (NOME), Washington State University, with funding from the U.S. Department of Energy.</p><p>A guide for AI assistants that read the repository or drive the application is in aurora/resources/docs/AI_GUIDE.md.</p>",
+  "creators": [
+    {
+      "name": "Soudani, Sami",
+      "affiliation": "Nuclear, Optical, Magnetic, and Electronic Materials Laboratory (NOME), School of Mechanical and Materials Engineering, Washington State University",
+      "orcid": "0009-0001-9301-2566"
+    },
+    {
+      "name": "Bussey, John",
+      "affiliation": "Washington State University",
+      "orcid": "0000-0002-3760-5914"
+    }
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "keywords": [
+    "X-ray absorption spectroscopy",
+    "XANES",
+    "soft X-ray",
+    "X-ray fluorescence",
+    "spectromicroscopy",
+    "synchrotron",
+    "Canadian Light Source",
+    "SGM beamline",
+    "linear combination fitting",
+    "MCR-ALS"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/sams808/AURORA",
+      "relation": "isSupplementTo",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/Beamlines-CanadianLightSource/SGM_Beamline_Analysis",
+      "relation": "references",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/xraypy/XrayDB",
+      "relation": "requires",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "10.1016/S0969-806X(01)00227-4",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    }
+  ],
+  "notes": "Papers with data measured at the SGM beamline should carry the Canadian Light Source acknowledgement given in CREDITS.md and acknowledge the beamline staff who assisted."
+}

@@ -142,7 +142,8 @@ program, no permission) gives one calm dialog that names it.
   **Next holder** (**Ctrl+PgDown**), **Go to** (**Ctrl+1** … **Ctrl+8**; Maps only in Advanced mode), **Full screen**
   (**F11**; Control-Command-F on macOS, where F11 shows the desktop).
 - **Help**: **User guide**, **Glossary** (every word AURORA uses, in plain language, 1.5), **Manual**, **Tutorials**,
-  **Installation and sharing**; **Quick start** (the user guide's quick start for non-specialists: the steps of
+  **Installation and sharing**, **Guide for AI assistants** (AI_GUIDE.md: for an AI that reads or drives AURORA,
+  every parameter, default and limitation; `aurora ai-guide` prints it); **Quick start** (the user guide's quick start for non-specialists: the steps of
   *Getting started* on Home, explained); **Help on this page** (**F1**);
   **Keyboard shortcuts** (**Ctrl+/**, generated from the window, so it always lists every shortcut); **What's this?**
   (**Shift+F1**, then click a control to read what it does); **Open the demo beamtime**; **Run self-test…** (checks
@@ -1530,14 +1531,16 @@ aurora report <project> [--zones zones_all.json] [--out folder] [--title T] [--g
                                 [--holders holderA holderB] [--days 2025-03-14] [--preset final|draft]
                                 [--author NAME] [--no-appendix] [--no-maps] [--dpi 600]
 aurora demo <folder>            a small synthetic beamtime for the tutorials (a new or empty folder only)
+aurora ai-guide [--path]        the guide for AI assistants (AI_GUIDE.md), or only where it is
 aurora --selftest [--out report.json] [--platform offscreen|native] [--keep] [--no-gui]
 aurora --distcheck              fast offscreen smoke test of an installation
 aurora --version
 ```
 
 `aurora report` without `--zones` uses `<project>/.aurora/session.json`, so a report built from the session the GUI
-saved is identical to the one the Report perspective builds. It writes into `<out>/<YYYY-mm-dd_HHMM>_<scope>/` like the
-GUI and prints that folder. `--preset` sets the defaults of `--dpi`, `--no-appendix` and `--no-maps` (a Draft gets 110
+saved is identical to the one the Report perspective builds, as long as the beamtime has no working folder: the
+command line reads and writes the beamtime folder itself (give `--zones` and `--out` for a working folder). It writes
+into `<out>/<YYYY-mm-dd_HHMM>_<scope>/` like the GUI and prints the path of the PDF. Write `--out` after `report`. `--preset` sets the defaults of `--dpi`, `--no-appendix` and `--no-maps` (a Draft gets 110
 dpi without Appendix A or B; explicit flags win). `--holders` (names or keys) and `--days` narrow the scope; a scope
 that matches nothing names the project's holders and returns 1. The author comes from `--author` when given (`''`
 prints no author line), else Settings > report author, else the system account's full name.
