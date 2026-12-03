@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-__version__ = "0.4.5"
+__version__ = "0.4.6"
 APP_NAME = "AURORA"
 ORG_NAME = "AURORA"
 

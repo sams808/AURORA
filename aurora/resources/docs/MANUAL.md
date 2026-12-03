@@ -910,6 +910,14 @@ oxygen, not to the edge element (fluorine): the spectrum is an inverse yield (IP
   600–740 eV (channels 60–73, 10 eV per channel, not calibrated)*, or, for a line whose windows differ per detector,
   *Detector 1 (SDD1): 600–740 eV (channels 60–73, …) · detectors 2–4 use the same band on their own scale (61–74,
   62–75, 63–76)*; Advanced *SDD1: channels 60–73 = 600–740 eV (10 eV/ch nominal)*.
+- **apply to** (Easy and Advanced) says where a chosen window goes. *this sample* (the default): the selected sample's
+  scans of the same edge (one edit), and new samples of the holder in this session. *every sample on this holder*:
+  every sample of the holder (plate) with a scan of that edge, windows set by hand included, and a saved rule *XRF
+  window for F K on holderA* gives it to the samples drawn there later. *every holder*: the same on every holder of the
+  beamtime, with one rule *XRF window for F K*; the holder rules of that edge are removed, so all holders share the
+  window. A holder chosen afterwards gets its own window again (its rule comes after the beamtime one, and the later
+  rule wins). Picking a wider choice applies the window shown at once; each is one undo step (**Ctrl+Z**), and the
+  status line says how many scans changed. The rules are listed in **Rules…** (4.9).
 - The chosen window goes into the settings of the selected sample's scans of the same edge (one edit) and is used by
   new samples of the holder. A fixed line keeps the stack's reduced bins; custom windows (and the line of the edge)
   are summed from the raw spectra, per detector and energy, and cached under `.aurora/cache/<day>/<scan>/_xrf_windows/`.
@@ -1131,9 +1139,10 @@ message line under the table until **Dismiss** or the next message. Click a row 
 selected rows to another place, or use **▲** **▼** (**Alt+Up** / **Alt+Down**); **Remove selected** (**Delete**) removes
 them, and **Ctrl+Z** brings back any change of the library while Compare is open (1.4). **Remove sample** (all rows of
 the file), **Show all** / **Hide all**, and in Advanced mode **default shift for new rows** (eV, John
-Bussey's default energy shift). The windows row under the table (*windows of the selected rows, eV from E0*) writes
-**pre**, **post** and **E0 derivative smoothing** into the selected rows (all rows when none is selected) with
-**Apply**. In Advanced mode the table scrolls sideways and the Label column keeps a readable width; right-click the
+Bussey's default energy shift). The windows row under the table (*windows of the selected rows, eV from E0*) shows the
+first selected row's **pre**, **post** and **E0 derivative smoothing**; a change applies to the selected rows at once
+(only the value changed, and the diagnostics plot follows), and **Apply** writes all three into every row when none is
+selected. In Advanced mode the table scrolls sideways and the Label column keeps a readable width; right-click the
 header to show or hide columns.
 
 **E0 and the tabulated edge.** The tabulated edge of a row comes from its file or folder name (`…_fluorine_k`,
@@ -1157,7 +1166,9 @@ are kept with the library.
 ### 6.4 Diagnostics and export
 
 The diagnostics panel shows the raw signal of the selected row with its pre-edge and post-edge lines, E0 (dotted) and
-the tabulated edge (dashed); its title gives the normalisation, E0 and how it was found, and the edge step; the line
+the tabulated edge (dashed). The pre-edge and post-edge windows used are shaded bands in the colours of their lines;
+in Advanced mode drag a band, or one of its edges, to move the window (one change, **Ctrl+Z** undoes it; a legacy row
+gets absolute energies). The top axis reads *energy − E0 (eV)*, the frame the windows are typed in; its title gives the normalisation, E0 and how it was found, and the edge step; the line
 under it names the tabulated edge and any note. Easy mode says it in words: the title *CaF2 · fluorescence · edge at
 700.8 eV · edge step 1.7*, the note *Edge position (E0): 700.8 eV, where the spectrum rises fastest; 4.1 eV above the
 table value for the F K-edge (696.7 eV, dashed line). Scaled so that …*; a row that could not be scaled reads *Edge
@@ -1389,6 +1400,13 @@ three cards: **Options**, **Check before building** and **Pages**.
   author line (Settings > report author)*; Easy mode: *Author: A. Name (Settings > report author)*, and before the
   first build *Author: asked at the first build (your computer account's name, A. Name, is offered; blank prints
   none)*.
+- **contents** (Easy and Advanced): *General: every spectrum ticked Looks OK* (the default: every sample of the holders
+  and groups chosen), or *Finalized: only the spectra in Compare*: the samples sent to Compare from Reduce or saved
+  from Check (**Save ticked → Compare**), each reduced again with its sample's settings, in the holders and groups
+  chosen. References and other files of Compare come from no sample and are left out (the line under the options
+  names them). A finalized build goes into a folder ending `_finalized`, its cover says *finalized: only the N spectra
+  in Compare*, and the checks before building leave out what a finalized report leaves out by purpose (stacks covered
+  by no zone, scans without settings, sample-sheet rows without a zone). The command line builds the general report.
 - **Add the Compare plot as the first figure**: the spectra ticked Show in Compare, as plotted there (scaled, offset,
   labelled, with the caption that says how), on a page after the cover and in `figures/compare.png`. Ticked by itself
   while Compare shows rows, until you change it; disabled while Compare shows none.

@@ -56,6 +56,9 @@ def axis_x(calibrated: bool) -> str:
     return "channel (calibrated)" if calibrated else "channel (about 10 eV each)"
 
 
+# 'apply to' of the XRF window: key -> words (Easy and Advanced)
+SCOPES = (("zone", "this sample"), ("holder", "every sample on this holder"), ("project", "every holder"))
+
 class DecadeAxis(pg.AxisItem):
     """A log axis labelled on the decades only (10³, 10⁴), the 2…9 ticks between them unlabelled. pyqtgraph puts the
     2…9 ticks in the first (labelled) level when fewer than three decades are in view, and their labels piled up in a
@@ -149,6 +152,15 @@ class XrfWindowCard(Card):
         self.save_line_btn.clicked.connect(self.save_fixed_line)
         rl.addWidget(self.save_line_btn)
         self.body.addWidget(row)
+        # where a window chosen here goes: the selected sample, every sample of its holder (plate), every holder; the
+        # two wider ones rewrite the existing samples of the edge and are kept as a rule for the samples drawn later
+        self.scope = QComboBox()
+        for k, text in SCOPES:
+            self.scope.addItem(text, k)
+        scope_row = QWidget()
+        sl = FlowLayout(scope_row, spacing=6)
+        sl.addWidget(pair(labelled("apply to", self.scope, "reduce.window.scope"), self.scope))
+        self.body.addWidget(scope_row)
         self.ev_label = QLabel("")
         self.ev_label.setWordWrap(True)
         self.ev_label.setObjectName("muted")
@@ -188,6 +200,7 @@ class XrfWindowCard(Card):
         self.det.currentIndexChanged.connect(lambda _i: self._fill_spins())
         self.source.currentIndexChanged.connect(lambda _i: self.refresh_spectrum())
         self.remember_btn.clicked.connect(lambda: self.remember_requested.emit(self.choice()))
+        self.scope.currentIndexChanged.connect(self._scope_picked)
         on_theme_changed(self, lambda _s: (self._style_regions(), self._draw()))
         mark_advanced(self.adv_box, self.det_box)
         mark_easy(self.caption, self.preset_help)
@@ -397,7 +410,12 @@ class XrfWindowCard(Card):
     def commit_now(self) -> None:
         self._commit_timer.stop()
         if self._sd is not None:
-            self.committed.emit(self.choice())
+            self.committed.emit({**self.choice(), "scope": self.scope.currentData() or "zone"})
+
+    def _scope_picked(self, _i: int) -> None:
+        """A wider scope picked: the window shown goes there now (one undo step), as a window edit would."""
+        if self._sd is not None and (self.scope.currentData() or "zone") != "zone":
+            self.commit_now()
 
     # ------------------------------------------------------------------ Save as a fixed line…
     def _save_line_state(self) -> None:

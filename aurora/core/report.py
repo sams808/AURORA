@@ -366,6 +366,15 @@ FINDING_KINDS = {
     "sheet_row_no_zone": "sample-sheet rows without a zone",
     "line_not_defined": "emission lines not defined in this beamtime",
 }
+def only_pairs(only) -> set[tuple[int, str]] | None:
+    """The spectra of a finalized report as {(zone id, scan id)}, from (zone, sid) or (holder, zone, sid) items."""
+    if only is None:
+        return None
+    return {(int(k[-2]), str(k[-1])) for k in only}
+
+
+# findings a finalized report (only the spectra in Compare) does not raise: what it leaves out is its purpose
+FINALIZED_SKIPS = {"uncovered_stack", "no_settings", "sheet_row_no_zone"}
 NOTE_KINDS = {"ungrouped", "label_not_in_sheet", "sheet_row_no_zone", "duplicate_label"}     # the others drop data
 
 
@@ -457,9 +466,12 @@ def _in_scope(key: str, holder, day: str, holders, days) -> bool:
 
 
 def plan(project: Project, zones: ZonesFile, sheet_rows=None, holders=None, days=None, groups=None, stacks=None,
-         progress=None) -> Plan:
+         progress=None, only=None) -> Plan:
     """What the next build will contain and what to check first. Reads only h5 coordinates (or the stacks given),
-    never the binaries. `sheet_rows` None = the project's sample sheet; holders / days / groups as for ReportBuilder."""
+    never the binaries. `sheet_rows` None = the project's sample sheet; holders / days / groups / only as for
+    ReportBuilder (only: a finalized report, so the coverage and sample-sheet findings of the general report do not
+    apply)."""
+    only = only_pairs(only)
     stacks = stacks or {}
     hk = holder_keys(project)
     keys = list(hk) + [k for k in zones.holders if k not in hk]
@@ -493,6 +505,8 @@ def plan(project: Project, zones: ZonesFile, sheet_rows=None, holders=None, days
             group = z.group.strip() or UNGROUPED
             if groups and group not in groups:
                 continue
+            if only is not None and not any((int(z.id), sid) in only for sid in z.settings):
+                continue
             pz = PlannedZone(key, hname, day, z.id, z.label, group)
             who = f"'{z.label}' ({hname})"
             if not z.group.strip():
@@ -500,7 +514,8 @@ def plan(project: Project, zones: ZonesFile, sheet_rows=None, holders=None, days
                                         f"{who} has no group: it goes under '{UNGROUPED}' (a sample named as in the "
                                         "sample sheet takes the sheet's group; or set it in Reduce, Zone card, "
                                         "Advanced mode).", key, z.id))
-            included = [(sid, st) for sid, st in z.settings.items() if st.include]
+            included = [(sid, st) for sid, st in z.settings.items() if st.include
+                        and (only is None or (int(z.id), sid) in only)]
             good_asked = []
             for sid, st in included:
                 scan = project.find(split_stack_id(sid)[1])
@@ -589,6 +604,8 @@ def plan(project: Project, zones: ZonesFile, sheet_rows=None, holders=None, days
             findings.append(Finding(f"duplicate_label|{group}|{_n}", "duplicate_label",
                                     f"'{label}' appears in group {group} on holders {', '.join(holders_of[:-1])} and "
                                     f"{holders_of[-1]}.", k0, z0))
+    if only is not None:
+        findings = [f for f in findings if f.kind not in FINALIZED_SKIPS]
     out.findings = findings
     return out
 
@@ -696,7 +713,7 @@ class ReportBuilder:
                  author: str = AUTHOR, stacks: dict[str, StackData] | None = None, appendix: bool | None = None,
                  maps: bool | None = None, png_dpi: int | None = None, page_png_dpi: int = 110,
                  days: list[str] | None = None, sheet_rows: list | None = None, out_dir: Path | None = None,
-                 compare: dict | None = None):
+                 compare: dict | None = None, only=None):
         if preset not in PRESETS:
             raise ValueError(f"unknown report preset {preset!r} (one of {', '.join(PRESETS)})")
         if out is None and out_dir is None:
@@ -712,6 +729,9 @@ class ReportBuilder:
         self.groups = list(groups) if groups else None
         self.holders = list(holders) if holders else None
         self.days = list(days) if days else None
+        # a finalized report: only these spectra, the ones in Compare, as (zone id, scan id) (a scan belongs to one
+        # holder, so the holder, a name or a key, is not needed); None: every spectrum ticked Looks OK (general)
+        self.only = only_pairs(only)
         self.preset = preset
         self.author = str(author or "").strip()
         self._given = MappingProxyType(dict(stacks or {}))          # frozen copy of the caller's stacks
@@ -757,6 +777,8 @@ class ReportBuilder:
                 vs = [slug(v) for v in vals]
                 parts.append("+".join(vs[:n]) + (f"+{len(vs) - n}" if len(vs) > n else ""))
         s = "_".join(parts) or "all"
+        if self.only is not None:
+            s += "_finalized"
         if self.preset != "final":
             s += f"_{self.preset}"
         return slug_name(s, 48)
@@ -812,6 +834,8 @@ class ReportBuilder:
             group = z.group.strip() or UNGROUPED
             if self.groups and group not in self.groups:
                 continue
+            if self.only is not None and (int(z.id), sid) not in self.only:
+                continue                                    # a finalized report: not in Compare
             scan = self.project.find(split_stack_id(sid)[1])
             if not st.include:
                 self.not_included.append((hz.holder, z.label, split_stack_id(sid)[1]))
@@ -1017,7 +1041,7 @@ class ReportBuilder:
         rows = self.sheet_rows if self.sheet_rows is not None else load_sample_sheet(
             self.project, self.zones.ui.get("sample_sheet"))
         self.plan = plan(self.project, self.zones, rows, self.holders, self.days, self.groups,
-                         stacks=self._stack_source(), progress=progress)
+                         stacks=self._stack_source(), progress=progress, only=self.only)
         entries = self.collect(progress)
         state = self.state()
         prev = self.previous_build()
@@ -1071,7 +1095,8 @@ class ReportBuilder:
                         "png_dpi": self.png_dpi, "appendix": self.appendix, "maps": self.maps,
                         "page_png_dpi": self.page_png_dpi},
             "scope": {"slug": self.scope_slug(), "holders": state["holders"], "days": self.days,
-                      "groups": self.groups or "all"},
+                      "groups": self.groups or "all", "finalized": self.only is not None,
+                      "only": sorted([list(k) for k in self.only]) if self.only is not None else None},
             "groups": {g: [e.title for e in by_group[g]] for g in groups},
             "skipped": self.skipped, "not_included": self.not_included, "figures": [f.name for f in figures],
             "csv": [str(c.relative_to(folder)).replace("\\", "/") for c in csvs],
@@ -1213,6 +1238,8 @@ class ReportBuilder:
         if self.days:
             parts.append(f"days {', '.join(self.days)}")
         parts.append(f"groups {', '.join(self.groups)}" if self.groups else "all groups")
+        if self.only is not None:
+            parts.append(f"finalized: only the {_plural(len(self.only), 'spectrum', 'spectra')} in Compare")
         apps = [n for n, on in (("Appendix A", self.appendix), ("Appendix B", self.maps)) if on]
         parts.append(f"figures at {self.png_dpi} dpi, "
                      + (" and ".join(apps) if apps else "no Appendix A or B"))

@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout,
                                QHeaderView, QInputDialog, QLabel, QLineEdit, QMessageBox, QPushButton, QSplitter,
@@ -24,12 +24,38 @@ from aurora.app.mode import is_advanced, mark_advanced, mark_advanced_column, ma
 from aurora.app.shortcuts import native_text
 from aurora.app.theme import (CURVE_NAMES, CURVES, curve, dash, label_for, make_plot, min_height, on_theme_changed,
                               role_pen, set_tone, swatch_icon)
+from aurora.app.theme import pc as plot_colour
 from aurora.app.vocab import edge_words, plural, signal_label, unit_suffix
 from aurora.app.widgets import (Card, Chip, ElidedLabel, EmptyState, FlowLayout, ReorderTable, call_later,
                                 default_dir, default_path, fit_height, guarded_write, notify_saved, overlay_host,
                                 page_scroll, pair, remember_dir, set_enabled, set_plot_hint, step_target)
 from aurora.core.compare import (E0_MODE_TEXT, E0_MODES, NORMS, derivative, difference, export_wide_csv,
                                  legacy_auto_windows, local_peaks, sidecar_path, stack_offsets)
+
+class E0Axis(pg.AxisItem):
+    """The top axis of the diagnostics plot: energy minus the selected row's E0 (eV), the frame in which the pre / post
+    windows are typed. Ticks are chosen in that frame (round numbers of E - E0) and drawn at their energies."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.e0 = float("nan")
+
+    def set_e0(self, e0) -> None:
+        self.e0 = float(e0) if e0 is not None and np.isfinite(e0) else float("nan")
+        self.picture = None
+        self.update()
+
+    def tickValues(self, minVal, maxVal, size):
+        if not np.isfinite(self.e0):
+            return []
+        return [(sp, [v + self.e0 for v in vals])
+                for sp, vals in super().tickValues(minVal - self.e0, maxVal - self.e0, size)]
+
+    def tickStrings(self, values, scale, spacing):
+        if not np.isfinite(self.e0):
+            return ["" for _v in values]
+        return [t.replace("-", "−") for t in super().tickStrings([v - self.e0 for v in values], scale, spacing)]
+
 
 # (header, help key) per column, in John Bussey's order with Fit next to Show so it is always in view
 COLUMNS = (("Show", "show"), ("Fit", "fit"), ("Label", "label"), ("Signal", "signal"), ("Norm", "norm"),
@@ -236,6 +262,7 @@ class ComparePerspective(QWidget):
         self.table.setHorizontalScrollMode(QTableWidget.ScrollPerPixel)
         self.table.itemChanged.connect(self._item_changed)
         self.table.itemSelectionChanged.connect(self._draw_diagnostics)
+        self.table.itemSelectionChanged.connect(self._load_ranges)
         self.table.itemSelectionChanged.connect(self.update_actions)
         self.delegates = {
             COL["norm"]: _ComboDelegate(lambda _r: NORMS, "normalisation", self.table),
@@ -282,6 +309,15 @@ class ComparePerspective(QWidget):
         rng.addWidget(pair(labelled("E0 derivative smoothing", self.e0_smooth, "compare.e0_smooth"), self.e0_smooth))
         self.apply_btn = b = QPushButton("Apply"); b.clicked.connect(self._apply_ranges); rng.addWidget(b)
         explain(b, "compare.apply")
+        # the windows apply to the selected rows as they change (the diagnostics plot follows); Apply also sets them
+        # on every row when none is selected
+        self._loading_ranges = False
+        self._pending_ranges: set[str] = set()
+        self._range_timer = QTimer(self); self._range_timer.setSingleShot(True); self._range_timer.setInterval(250)
+        self._range_timer.timeout.connect(self._apply_ranges_live)
+        for w, key in ((self.pre_lo, "pre"), (self.pre_hi, "pre"), (self.post_lo, "post"), (self.post_hi, "post"),
+                       (self.e0_smooth, "e0_smooth")):
+            w.valueChanged.connect(lambda _v, k=key: self._range_edited(k))
         left.body.addWidget(self.range_row)
         split.addWidget(left)
 
@@ -331,12 +367,16 @@ class ComparePerspective(QWidget):
         pc.body.addWidget(self.easy_note)               # Easy: the fixed normalisation and how John Bussey's differed
         right.addWidget(pc)
         self.diag_card = dc = Card(say("compare.diag_title"), help_anchor="64-diagnostics-and-export")
-        self.diag = make_plot(x="incident energy (eV)", y="raw signal", legend="inside")
+        self.e0_axis = E0Axis(orientation="top")
+        self.diag = make_plot(x="incident energy (eV)", y="raw signal", legend="inside",
+                              axis_items={"top": self.e0_axis})
+        self.diag.setLabel("top", "energy − E0 (eV)")
+        self.diag.showAxis("top", False)
         if self.diag.plotItem.legend is not None:      # top right: the pre-edge part of the signal stays in view
             self.diag.plotItem.legend.anchor(itemPos=(1, 0), parentPos=(1, 0), offset=(-10, 10))
         self.diag.getViewBox().disableAutoRange()
         dc.body.addWidget(self.diag, 1)
-        min_height(self.diag, 175)                      # a title, a legend and the axes over a readable data area
+        min_height(self.diag, 215)                      # a title, a legend, both energy axes over a readable data area
         self.diag_note = QLabel(""); self.diag_note.setObjectName("muted"); self.diag_note.setWordWrap(True)
         dc.body.addWidget(self.diag_note)
         self.peaks_label = QLabel(""); self.peaks_label.setObjectName("muted"); self.peaks_label.setWordWrap(True)
@@ -828,6 +868,81 @@ class ComparePerspective(QWidget):
         if ok and new.strip() and not self.lib.rename(old, new.strip()):
             QMessageBox.information(self, "Rename", f"A sample named {new} already exists.")
 
+    def _load_ranges(self) -> None:
+        """The windows row shows the first selected row's windows, so a change starts from what that row uses."""
+        rows = self.selected_rows()
+        if not rows or rows[0] >= len(self.lib.requests):
+            return
+        r = self.lib.requests[rows[0]]
+        self._loading_ranges = True
+        try:
+            for w, v in ((self.pre_lo, r.pre[0]), (self.pre_hi, r.pre[1]), (self.post_lo, r.post[0]),
+                         (self.post_hi, r.post[1]), (self.e0_smooth, r.e0_smooth)):
+                w.setValue(float(v))
+        finally:
+            self._loading_ranges = False
+        self._pending_ranges.clear()
+        self._range_timer.stop()
+
+    def _range_edited(self, key: str) -> None:
+        if self._loading_ranges:
+            return
+        self._pending_ranges.add(key)
+        self._range_timer.start()
+
+    def _apply_ranges_live(self) -> None:
+        """A window or the smoothing changed: write only what changed into the selected rows (none selected: nothing,
+        Apply sets every row)."""
+        keys, self._pending_ranges = self._pending_ranges, set()
+        rows = self.selected_rows()
+        if not rows or not keys:
+            return
+        if ("pre" in keys and self.pre_lo.value() >= self.pre_hi.value()) or \
+                ("post" in keys and self.post_lo.value() >= self.post_hi.value()):
+            self.say("each window must start below its end", "warn")
+            return
+        values = {"pre": (self.pre_lo.value(), self.pre_hi.value()),
+                  "post": (self.post_lo.value(), self.post_hi.value()), "e0_smooth": self.e0_smooth.value()}
+        for k in ("pre", "post", "e0_smooth"):
+            if k in keys:
+                self.lib.set_all(k, values[k], rows)
+
+    def _window_dragged(self, request, key: str, region) -> None:
+        """A window band of the diagnostics plot was dragged: its new ends become the row's window (eV from E0; absolute
+        for a legacy row), one change of the library."""
+        if request not in self.lib.requests:
+            return
+        lo, hi = sorted(float(v) for v in region)
+        if not (np.isfinite(lo) and np.isfinite(hi)) or hi - lo < 1e-3:
+            return
+        row = self.lib.requests.index(request)
+        if request.norm == "legacy":
+            self.lib.set_all("legacy_pre" if key == "pre" else "legacy_post", (round(lo, 2), round(hi, 2)), [row])
+            return
+        e0 = self.lib.process_row(request).e0
+        if not np.isfinite(e0):
+            return
+        self.lib.set_all(key, (round(lo - e0, 2), round(hi - e0, 2)), [row])
+        self._load_ranges()
+
+    def _add_window_bands(self, r, nr) -> None:
+        """The pre-edge and post-edge windows used, as shaded bands in their line colours; draggable in Advanced mode."""
+        for key, win in (("pre", nr.pre_window), ("post", nr.post_window)):
+            if win is None or len(win) != 2 or not all(np.isfinite(float(v)) for v in win):
+                continue
+            edge = QColor(plot_colour(key))
+            fill = QColor(edge); fill.setAlpha(38)
+            hover = QColor(edge); hover.setAlpha(70)
+            band = pg.LinearRegionItem(values=(float(win[0]), float(win[1])), orientation="vertical", brush=fill,
+                                       hoverBrush=hover, pen=pg.mkPen(edge, width=1.4), movable=mode.is_advanced())
+            band.setZValue(-10)
+            band.setToolTip(f"{key}-edge window: drag the band or its edges (Advanced mode)" if mode.is_advanced()
+                            else f"{key}-edge window")
+            band.sigRegionChangeFinished.connect(
+                lambda item, k=key, req=r: call_later(self, lambda: self._window_dragged(req, k, item.getRegion())))
+            self.diag.addItem(band, ignoreBounds=True)
+            setattr(self, f"_{key}_band", band)
+
     def _apply_ranges(self) -> None:
         rows = self.selected_rows() or None
         if (self.pre_lo.value() >= self.pre_hi.value()) or (self.post_lo.value() >= self.post_hi.value()):
@@ -1256,10 +1371,17 @@ class ComparePerspective(QWidget):
         if s is None:
             self.diag.setTitle("")
             self.diag_note.setText("")
+            self.e0_axis.set_e0(None)
+            self.diag.showAxis("top", False)
             set_plot_hint(self.diag, "select a row to see its raw signal and fitted lines")
             return
         set_plot_hint(self.diag, None)
         nr = self.lib.process_row(r)
+        self.e0_axis.set_e0(nr.e0)
+        self.diag.showAxis("top", bool(np.isfinite(nr.e0)))
+        self._pre_band = self._post_band = None
+        if r.norm != "none":
+            self._add_window_bands(r, nr)
         E = s.E + r.shift
         self.diag.plot(E, s.y, pen=role_pen("raw", 1.4), connect="finite", name="raw signal")
         if nr.pre_line is not None:

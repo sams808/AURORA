@@ -1047,12 +1047,19 @@ class ReducePerspective(QWidget):
 
     def _window_committed(self, choice: dict) -> None:
         """A window chosen in step 2: remembered for the holder and edge (new zones take it), and written into the
-        current zone's scans of that edge in one edit."""
+        current zone's scans of that edge in one edit. With 'apply to' every sample on this holder or every holder, the
+        window goes into every sample of that scope with a scan of the edge, and a saved rule keeps it for the samples
+        drawn later (each holder can keep its own window, or all share one)."""
         sd = self.current_stack()
         if sd is None:
             return
+        scope = choice.get("scope", "zone")
+        choice = {"line": choice["line"], "roi": choice.get("roi")}
         edge = self._edge_key(sd)
         self._choices[(self.session.current_holder or "", edge)] = dict(choice)
+        if scope in ("holder", "project"):
+            self._window_to_scope(choice, edge, scope)
+            return
         z = self.session.zone()
         if z is not None:
             targets = []
@@ -1072,6 +1079,49 @@ class ReducePerspective(QWidget):
                 self.status_label.setText(f"XRF window {self._window_words(choice)}")
         else:
             self.status_label.setText(f"XRF window {self._window_words(choice)}: new samples of this holder take it")
+        self._sync_map_line()
+        self.redraw_map()
+        self.update_preview()
+        self._refresh_easy()
+
+    def _window_to_scope(self, choice: dict, edge: str, scope: str) -> None:
+        """The window into every sample of the holder (scope 'holder') or of the beamtime ('project') with a scan of
+        `edge`, hand-set windows included, and a rule that gives it to the samples drawn later. A holder rule follows
+        the beamtime rule (the later rule wins), so a holder can keep its own window; choosing every holder removes the
+        holder rules of the edge, so all holders share one window. One undo step."""
+        holder = self.session.current_holder or ""
+        if scope == "holder" and not holder:
+            return
+        rules = rl.rules_from_json(self.session.zones.rules)
+        everywhere = f"XRF window for {edge}"
+        on_holder = f"{everywhere} on "
+        if scope == "project":
+            rules = [r for r in rules if not r.name.startswith(on_holder)]
+            name, rscope = everywhere, {"kind": "project"}
+            for k in [k for k in self._choices if k[1] == edge]:
+                self._choices[k] = dict(choice)
+        else:
+            name, rscope = on_holder + holder, {"kind": "holders", "holders": [holder]}
+        rules = [r for r in rules if r.name != name]
+        rule = rl.Rule(scope=rscope, scan_filter={"edge": edge}, name=name)
+        rule.patch = {"line": choice["line"], "roi": dict(choice["roi"]) if choice["roi"] else None}
+        rule.enabled = True
+        rules.append(rule)
+        where = "every holder" if scope == "project" else f"every sample on {holder}"
+        with self.session.edit(f"set the XRF window of {edge} on {where}"):
+            self.session.zones.rules = rl.rules_to_json(rules)
+            changes = rule.apply(self.session.zones, self.session.project, override=True,
+                                 flags_of=self.session.flags_of)
+            for hk, hz in self.session.zones.holders.items():
+                if scope == "holder" and hk != holder:
+                    continue
+                for z in hz.zones:
+                    for sid, st in z.settings.items():
+                        if any(c.holder == hk and c.zone == z.id and c.sid == sid for c in changes):
+                            st.pinned = list(st.pinned) + [p for p in ("line", "roi") if p not in st.pinned]
+        cards = {(c.holder, c.zone, c.sid) for c in changes}
+        self.status_label.setText(f"XRF window {self._window_words(choice)} set on {where} for {edge} "
+                                  f"({plural(len(cards), 'scan')} changed; later samples take it too)")
         self._sync_map_line()
         self.redraw_map()
         self.update_preview()

@@ -44,6 +44,8 @@ PRESET_ITEMS = (("Final", "final"), ("Draft", "draft"))
 ZOOMS = (("fit width", 0.0), ("100 %", 1.0), ("150 %", 1.5), ("200 %", 2.0))   # % of the page PNG's own pixels
 CHECK_DELAY_MS = 400                            # debounce of the check after an edit
 SHOW_COL = 2                                    # the findings column of the Show buttons
+CONTENTS_ITEMS = (("General: every spectrum ticked Looks OK", "general"),
+                  ("Finalized: only the spectra in Compare", "finalized"))
 
 
 class _ShowDelegate(QStyledItemDelegate):
@@ -234,6 +236,14 @@ class ReportPerspective(QWidget):
         left.body.addWidget(self.scope_box)
         # the Compare plot as the first figure (persona S-05: 'compare two samples' belongs in the report); ticked
         # by itself while Compare shows rows, until the user changes it
+        # what goes in: every spectrum ticked Looks OK (general), or only the spectra in Compare (finalized)
+        self.contents_choice = QComboBox()
+        for text, key in CONTENTS_ITEMS:
+            self.contents_choice.addItem(text, key)
+        cr = QHBoxLayout()
+        cr.addWidget(labelled("contents", self.contents_choice, "report.contents")); cr.addWidget(self.contents_choice, 1)
+        left.body.addLayout(cr)
+        self.contents_choice.currentIndexChanged.connect(lambda _i: (self._scope_text(), self.schedule_check()))
         self.compare_box = QCheckBox("Add the Compare plot as the first figure")
         self.compare_box.setToolTip("The spectra ticked Show in Compare, as plotted there (scaled, offset, labelled), "
                                     "on a page after the cover.")
@@ -484,6 +494,18 @@ class ReportPerspective(QWidget):
         apps = [name for name, box in (("Appendix A (the four detectors)", self.appendix), ("Appendix B (plate maps)", self.maps))
                 if box.isChecked()]
         preset = "Final" if self.preset_key() == "final" else "Draft"
+        if self.finalized():
+            keys, other = self.finalized_keys()
+            left_out = (f" {plural(len(other), 'row')} of Compare come from no sample ({', '.join(other[:3])}"
+                        + (" …" if len(other) > 3 else "") + ") and are not in it." if other else "")
+            self.scope_line.setText(f"Finalized report: only the {plural(len(keys), 'spectrum', 'spectra')} in Compare "
+                                    f"that come from a sample ({holders}, {groups}), each as reduced with its sample's "
+                                    f"settings; {preset} preset, figures at {self.dpi.value()} dpi." + left_out
+                                    if keys else "Finalized report: Compare holds no spectrum of a sample of this "
+                                    "beamtime yet. Send samples from Reduce, or save them from Check, then build; "
+                                    "or choose the general report.")
+            call_later(self, self.fit_options)
+            return
         if is_advanced():
             self.scope_line.setText(f"The report covers {holders} and {groups}"
                                     + (", with " + " and ".join(apps) if apps else ", without Appendix A or B")
@@ -705,10 +727,23 @@ class ReportPerspective(QWidget):
 
     # ------------------------------------------------------------------ check before building
     def scope(self) -> dict:
-        """holders / groups of the next build (None = every holder / every group)."""
+        """holders / groups of the next build (None = every holder / every group), and only: the (holder, zone, scan)
+        of the spectra in Compare for a finalized report, None for the general one."""
         groups = self.selected_groups()
         return {"holders": self.selected_holders(),
-                "groups": None if len(groups) == self.groups.count() else groups}
+                "groups": None if len(groups) == self.groups.count() else groups,
+                "only": self.finalized_keys()[0] if self.finalized() else None}
+
+    def finalized(self) -> bool:
+        return self.contents_choice.currentData() == "finalized"
+
+    def finalized_keys(self) -> tuple[set, list[str]]:
+        """The spectra in Compare that come from a sample of this beamtime, and the labels of the rows that do not."""
+        cp = self.compare_window()
+        lib = getattr(cp, "lib", None)
+        if lib is None:
+            return set(), []
+        return lib.finalized_keys()
 
     def ignored(self) -> set[str]:
         return set(self.session.ui_value(IGNORED_KEY, []) or [])
@@ -737,7 +772,7 @@ class ReportPerspective(QWidget):
         zones = ZonesFile.from_json(copy.deepcopy(self.session.zones.to_json()))
         stacks, rows, sc = dict(self.session._stacks), list(self.session.sheet_rows), self.scope()
         jobs.of(self).submit("preflight", lambda cb: core_report.plan(proj, zones, rows, sc["holders"], None, sc["groups"],
-                                                                      stacks=stacks, progress=cb),
+                                                                      stacks=stacks, progress=cb, only=sc["only"]),
                              on_done=self._plan_ready, on_failed=self._plan_failed, on_end=self._plan_end,
                              label="checking before building", report=False)
 
@@ -1004,6 +1039,13 @@ class ReportPerspective(QWidget):
         if holders == []:
             self.status.setText("tick at least one holder")
             return
+        only = None
+        if self.finalized():
+            only, _other = self.finalized_keys()
+            if not only:
+                self.status.setText("Compare holds no spectrum of a sample of this beamtime: send samples from Reduce "
+                                    "or save them from Check, or choose the general report")
+                return
         author = self.resolve_author(ask=True)
         preset = self.preset_key()
         snap = self.compare_snapshot() if self.compare_box.isChecked() else None
@@ -1017,7 +1059,7 @@ class ReportPerspective(QWidget):
                                 title=self.title.text().strip() or None,
                                 groups=None if len(groups) == self.groups.count() else groups, holders=holders,
                                 preset=preset, author=author, stacks=dict(self.session._stacks),
-                                sheet_rows=list(self.session.sheet_rows), compare=snap, **extra)
+                                sheet_rows=list(self.session.sheet_rows), compare=snap, only=only, **extra)
         self._builder = builder
         self.status.setText("building …")
 

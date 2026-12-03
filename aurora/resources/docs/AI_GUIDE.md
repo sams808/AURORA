@@ -5,7 +5,7 @@ use it, or drives it (GUI, command line or Python). It states what AURORA does, 
 what it does not do, and what has to be checked to obtain accurate spectra. People are better served by the User
 guide, the Manual and the Tutorials (Help menu).
 
-- Describes: AURORA 0.4.5. The Python package is `aurora` (distribution `aurora-sgm`).
+- Describes: AURORA 0.4.6. The Python package is `aurora` (distribution `aurora-sgm`).
 - Get this file: `aurora ai-guide` prints it, `aurora ai-guide --path` prints where it is. In the repository it is
   `aurora/resources/docs/AI_GUIDE.md`; `llms.txt` at the repository root points here.
 - Order of authority when sources disagree: the code, then this guide, then MANUAL.md. Section 17 lists the known
@@ -328,6 +328,12 @@ When no fixed window exists for the resonant line, the default custom window (`r
 3. else the calculation of (1) with each detector's own calibration where valid and the nominal 10 eV/channel for the
    others, marked "nominal calibration, check the peak".
 
+Where a chosen window goes (XRF window card, **apply to**): `this sample` (the selected zone's scans of that edge);
+`every sample on this holder` (every zone of the holder with a scan of the edge, hand-set windows included, plus a
+saved rule named `XRF window for <edge> on <holder>`, scope holders); `every holder` (every zone of the beamtime, one
+project rule `XRF window for <edge>`, the holder rules of that edge removed). Holder rules come after the project rule,
+so a holder can keep its own windows. Each choice is one undo step.
+
 A custom window re-reads the raw `.bin` files for that line (cached in `_xrf_windows/`). The SDD calibration places
 windows and labels axes in eV; it never rescales counts. No check warns when a window overlaps another element's
 emission line.
@@ -483,6 +489,11 @@ a temporary folder then renamed; `latest.json` lists the last 5 builds; older bu
   captions with pixels, detectors, normalisation, I0 source, spikes, flags; Appendix A (four SDDs per zone, 6 per
   page); Appendix B (survey maps with zones, 2 holders per page); Appendix C (always: every included spectrum, scans
   without settings, preflight findings, excluded scans, skipped items).
+- Contents: general (every spectrum ticked Looks OK; `ReportBuilder(only=None)`) or finalized (only the spectra in
+  Compare that come from a sample: `ReportBuilder(only={(zone id, scan id), ...})`, from
+  `Library.finalized_keys()`, which reads a zone trace's `ZoneRef` or the `aurora` block of a saved file's
+  `_gui_settings.json`). A finalized build folder ends `_finalized`; its preflight skips uncovered_stack, no_settings
+  and sheet_row_no_zone. `aurora report` builds the general report only.
 - Group order: the sample sheet's group order, then groups the sheet does not list, alphabetically, then
   `Ungrouped` (zones without a group).
 - `figures/<group>_<edge>_pN.png` + `.svg`, `pages/page_NNN.png`, `csv/<group>/<holder>_z<id>_<label>_<scan>.csv` + a
@@ -541,6 +552,11 @@ gradient), difference of two rows (on the first row's grid), peak list (`scipy.s
 distance 5 points; maxima only, no assignment), wide CSV export (`<label>-energy (eV)`, `<label>-<signal>`; shift
 applied, no offset or scale), References… (`.csv .txt .dat .nor .xmu` in `reference_dir` and one level below, edge
 guessed from the name; no alignment to the samples). Energy alignment exists only as a manual per-row shift.
+
+Windows in the GUI: the boxes under the table show the first selected row's windows and apply a change to the selected
+rows at once (Apply sets every row when none is selected). The diagnostics plot shades the windows actually used
+(`NormResult.pre_window` / `post_window`, absolute eV); in Advanced mode dragging a band sets that row's window (eV from
+E0, rounded to 0.01 eV; absolute for a legacy row). Its top axis is energy − E0 of the selected row.
 
 ## 11. Fit
 

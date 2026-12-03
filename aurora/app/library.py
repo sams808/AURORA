@@ -503,6 +503,40 @@ class Library(QObject):
             self.requests[row], self.requests[j] = self.requests[j], self.requests[row]
             self.changed.emit()
 
+    def finalized_keys(self) -> tuple[set[tuple[str, int, str]], list[str]]:
+        """The (holder key, zone id, scan id) of every row of the library that comes from a sample: a zone trace sent
+        from Reduce (its ZoneRef), or a file saved by Check (the 'aurora' block of the _gui_settings.json next to it).
+        Also the labels of the rows that come from no sample (references, other CSV files, differences)."""
+        import json
+        keys: set[tuple[str, int, str]] = set()
+        other: list[str] = []
+        for r in self.requests:
+            s = self.spectrum_of(r)
+            z = s.meta.get("zone") if s is not None and isinstance(s.meta, dict) else None
+            if isinstance(z, ZoneRef) and z.sid:
+                keys.add((z.holder, int(z.zone), z.sid))
+                continue
+            ref = None
+            src = Path(str(s.source)) if s is not None and s.source else None
+            if src is not None and src.suffix.lower() == ".csv":
+                stem = src.name
+                for suffix in ("_full_reduced.csv", "_absorption.csv"):
+                    if stem.endswith(suffix):
+                        side = src.with_name(stem[: -len(suffix)] + "_gui_settings.json")
+                        try:
+                            a = json.loads(side.read_text(encoding="utf-8")).get("aurora") or {}
+                            zid = (a.get("zone") or {}).get("id")
+                            if a.get("sid") and zid is not None:
+                                ref = (str(a.get("holder") or ""), int(zid), str(a["sid"]))
+                        except (OSError, ValueError, TypeError, AttributeError):
+                            ref = None
+                        break
+            if ref is not None:
+                keys.add(ref)
+            elif r.label not in other:
+                other.append(r.label)
+        return keys, other
+
     def set_all(self, attr: str, value, rows: list[int] | None = None) -> None:
         for i, r in enumerate(self.requests):
             if rows is None or i in rows:
