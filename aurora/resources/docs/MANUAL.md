@@ -911,8 +911,7 @@ oxygen, not to the edge element (fluorine): the spectrum is an inverse yield (IP
   *Detector 1 (SDD1): 600–740 eV (channels 60–73, …) · detectors 2–4 use the same band on their own scale (61–74,
   62–75, 63–76)*; Advanced *SDD1: channels 60–73 = 600–740 eV (10 eV/ch nominal)*.
 - **apply to** (Easy and Advanced) says where a chosen window goes. *this sample* (the default): the selected sample's
-  scans of the same edge (one edit), and new samples of the holder in this session. *every sample on this holder*:
-  every sample of the holder (plate) with a scan of that edge, windows set by hand included, and a saved rule *XRF
+  scans of the same edge (one edit), and new samples of the holder in this session. *this holder*: every sample of the holder (plate) with a scan of that edge, windows set by hand included, and a saved rule *XRF
   window for F K on holderA* gives it to the samples drawn there later. *every holder*: the same on every holder of the
   beamtime, with one rule *XRF window for F K*; the holder rules of that edge are removed, so all holders share the
   window. A holder chosen afterwards gets its own window again (its rule comes after the beamtime one, and the later
@@ -1400,8 +1399,8 @@ three cards: **Options**, **Check before building** and **Pages**.
   author line (Settings > report author)*; Easy mode: *Author: A. Name (Settings > report author)*, and before the
   first build *Author: asked at the first build (your computer account's name, A. Name, is offered; blank prints
   none)*.
-- **contents** (Easy and Advanced): *General: every spectrum ticked Looks OK* (the default: every sample of the holders
-  and groups chosen), or *Finalized: only the spectra in Compare*: the samples sent to Compare from Reduce or saved
+- **contents** (Easy and Advanced): *General* (the default: every spectrum ticked Looks OK in the holders and groups
+  chosen), or *Finalized (in Compare)*: only the spectra in Compare, the samples sent to Compare from Reduce or saved
   from Check (**Save ticked → Compare**), each reduced again with its sample's settings, in the holders and groups
   chosen. References and other files of Compare come from no sample and are left out (the line under the options
   names them). A finalized build goes into a folder ending `_finalized`, its cover says *finalized: only the N spectra

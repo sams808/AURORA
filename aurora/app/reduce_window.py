@@ -57,7 +57,7 @@ def axis_x(calibrated: bool) -> str:
 
 
 # 'apply to' of the XRF window: key -> words (Easy and Advanced)
-SCOPES = (("zone", "this sample"), ("holder", "every sample on this holder"), ("project", "every holder"))
+SCOPES = (("zone", "this sample"), ("holder", "this holder"), ("project", "every holder"))
 
 class DecadeAxis(pg.AxisItem):
     """A log axis labelled on the decades only (10³, 10⁴), the 2…9 ticks between them unlabelled. pyqtgraph puts the
@@ -155,6 +155,8 @@ class XrfWindowCard(Card):
         # where a window chosen here goes: the selected sample, every sample of its holder (plate), every holder; the
         # two wider ones rewrite the existing samples of the edge and are kept as a rule for the samples drawn later
         self.scope = QComboBox()
+        self.scope.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.scope.setMinimumContentsLength(10)
         for k, text in SCOPES:
             self.scope.addItem(text, k)
         scope_row = QWidget()

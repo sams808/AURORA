@@ -7,12 +7,12 @@
 - The diagnostics plot shades the pre-edge and post-edge windows in the colours of their lines; in Advanced mode
   drag a band or its edges to move the window (one undo step).
 - The diagnostics plot has a top axis in energy − E0 (eV), the frame the windows are typed in.
-- Reduce, XRF window: **apply to** *this sample*, *every sample on this holder* or *every holder*. The two wider
+- Reduce, XRF window: **apply to** *this sample*, *this holder* or *every holder*. The two wider
   choices set the detector windows on every sample of that holder (plate) or of the beamtime with a scan of the edge,
   in one undo step, and keep them as a rule for the samples drawn later: each holder can have its own windows, or all
   holders share one.
-- Report, **contents**: *General* (every spectrum ticked Looks OK, as before) or *Finalized: only the spectra in
-  Compare*, the samples sent from Reduce or saved from Check; references and other files of Compare are left out. A
+- Report, **contents**: *General* (every spectrum ticked Looks OK, as before) or *Finalized (in Compare)*: only the
+  spectra in Compare, the samples sent from Reduce or saved from Check; references and other files of Compare are left out. A
   finalized build goes into a folder ending `_finalized` and says so on its cover.
 
 ## 0.4.5 (2026-12-03)

@@ -387,12 +387,12 @@ HELP: dict[str, tuple[str, str, str]] = {
     "compare.pre_hi": ("End of the pre-edge window, eV from E0.", "pre-edge window end", "62-the-table"),
     "compare.post_lo": ("Start of the post-edge window, eV from E0.", "post-edge window start", "62-the-table"),
     "compare.post_hi": ("End of the post-edge window, eV from E0.", "post-edge window end", "62-the-table"),
-    "report.contents": ("General: every spectrum ticked Looks OK in the holders and groups chosen. Finalized: only the "
-                        "spectra in Compare that come from a sample (sent from Reduce, or saved from Check), each "
+    "report.contents": ("General: every spectrum ticked Looks OK in the holders and groups chosen. Finalized (in "
+                        "Compare): only the spectra in Compare that come from a sample (sent from Reduce, or saved from Check), each "
                         "reduced with its sample's settings; references and other files of Compare are left out.",
                         "report contents", "91-options"),
-    "reduce.window.scope": ("Where a window chosen here goes: this sample; every sample on this holder (plate) with a "
-                            "scan of this edge; or every holder. The two wider choices rewrite those samples' windows "
+    "reduce.window.scope": ("Where a window chosen here goes: this sample; this holder (every sample of the plate with "
+                            "a scan of this edge); or every holder. The two wider choices rewrite those samples' windows "
                             "(one undo step) and keep the window as a rule for the samples drawn later, so each holder "
                             "can have its own window, or all holders share one.", "apply the window to", "48-xrf-windows"),
     "compare.apply": ("The windows apply to the selected rows as you change them; Apply also writes them into every "

@@ -122,7 +122,7 @@ def test_the_scope_box_applies_the_shown_window(win, qapp):
     pump(qapp, 10)
     card = rd.window_card
     assert [card.scope.itemText(i) for i in range(card.scope.count())] == \
-        ["this sample", "every sample on this holder", "every holder"]
+        ["this sample", "this holder", "every holder"]
     shown = card.choice()
     ses.undo_clock = lambda: 2e9
     card.scope.setCurrentIndex(2)                   # every holder: the window shown goes everywhere now

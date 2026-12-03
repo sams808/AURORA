@@ -81,7 +81,7 @@ def test_the_report_page_offers_both_and_reads_compare(win, qapp):
     win.show_perspective("report")
     pump(qapp, 10)
     assert [rp.contents_choice.itemText(i) for i in range(rp.contents_choice.count())] == \
-        ["General: every spectrum ticked Looks OK", "Finalized: only the spectra in Compare"]
+        ["General", "Finalized (in Compare)"]
     assert rp.scope()["only"] is None
     rp.contents_choice.setCurrentIndex(1)
     pump(qapp)

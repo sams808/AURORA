@@ -329,7 +329,7 @@ When no fixed window exists for the resonant line, the default custom window (`r
    others, marked "nominal calibration, check the peak".
 
 Where a chosen window goes (XRF window card, **apply to**): `this sample` (the selected zone's scans of that edge);
-`every sample on this holder` (every zone of the holder with a scan of the edge, hand-set windows included, plus a
+`this holder` (every zone of the holder with a scan of the edge, hand-set windows included, plus a
 saved rule named `XRF window for <edge> on <holder>`, scope holders); `every holder` (every zone of the beamtime, one
 project rule `XRF window for <edge>`, the holder rules of that edge removed). Holder rules come after the project rule,
 so a holder can keep its own windows. Each choice is one undo step.

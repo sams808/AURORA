@@ -44,8 +44,7 @@ PRESET_ITEMS = (("Final", "final"), ("Draft", "draft"))
 ZOOMS = (("fit width", 0.0), ("100 %", 1.0), ("150 %", 1.5), ("200 %", 2.0))   # % of the page PNG's own pixels
 CHECK_DELAY_MS = 400                            # debounce of the check after an edit
 SHOW_COL = 2                                    # the findings column of the Show buttons
-CONTENTS_ITEMS = (("General: every spectrum ticked Looks OK", "general"),
-                  ("Finalized: only the spectra in Compare", "finalized"))
+CONTENTS_ITEMS = (("General", "general"), ("Finalized (in Compare)", "finalized"))   # the scope line explains
 
 
 class _ShowDelegate(QStyledItemDelegate):
