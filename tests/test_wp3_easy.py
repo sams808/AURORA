@@ -87,8 +87,8 @@ def test_advanced_shows_every_control_of_the_old_layout(qapp, demo):
                if not getattr(rd.preview, n).isVisible()]
     assert not hidden, hidden
     assert rd._cards and rd._cards[0].isVisible()
-    assert rd.map_card.title.text() == "Stack map" and rd.zone_card.title.text() == "Zone"
-    assert not rd.step4_line.isVisible() and not rd.add_check_btn.isVisible()
+    assert rd.map_card.title.text() == "Stack map" and         rd.zone_card.title.text() == "Send to Check · the sample's settings per scan"
+    assert not rd.step4_line.isVisible() and rd.add_check_btn.isVisible()        # Add to Check: both modes (0.4.4)
     assert [t[:3] for t in rd.step_titles()] != ["1 ·", "2 ·", "3 ·", "4 ·"]
     mode.set_advanced(False)
 
@@ -109,7 +109,9 @@ def test_one_rectangle_and_add_to_check(qapp, fake_project):
         assert len(ses.check_queue) == 1 and tuple(vars(ses.check_queue[0]).values()) == (ses.current_holder, z.id, sid)
         st = z.settings[sid]
         assert st.fluo_norm == "i0jump" and st.k == 6 and st.sdd == [True, True, True, True]
-        rd.add_check_btn.click()                                 # queued once
+        # queued once: the button says so and cannot queue it again; a second call says it is already there
+        assert rd.add_check_btn.text() == "✓ In Check" and not rd.add_check_btn.isEnabled()
+        assert rd.add_to_check() == 0
         assert len(ses.check_queue) == 1 and "already in Check" in rd.status_label.text()
     finally:
         close(win)

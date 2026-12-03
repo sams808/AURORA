@@ -100,6 +100,28 @@ UNDOABLE_UI = (SAMPLE_SHEET_KEY,)       # ui values an edit records for undo (th
 DEFAULT_LABEL = re.compile(r"^zone \d+$")      # the label new_zone gives a zone without one ('zone 3')
 
 
+def next_sample_number(zones) -> int:
+    """The number of the next unnamed zone of a holder: one more than its zones, never a 'zone N' label in use (a
+    session from AURORA 0.4.3 or older can have gaps: 'zone 1', 'zone 3')."""
+    taken = {str(getattr(z, "label", "")) for z in zones}
+    n = len(zones) + 1
+    while f"zone {n}" in taken:
+        n += 1
+    return n
+
+
+def renumber_samples(zones) -> int:
+    """After a delete: the zones still named 'zone N' take the number of their place in the list ('zone 3' becomes
+    'zone 2' when the second zone goes), so the numbers on screen follow each other. Named zones keep their name;
+    zone ids (which the queue, the library and the report point at) never change. Returns the zones renamed."""
+    n = 0
+    for pos, z in enumerate(zones, 1):
+        if DEFAULT_LABEL.match(z.label or "") and z.label != f"zone {pos}":
+            z.label = f"zone {pos}"
+            n += 1
+    return n
+
+
 def _words(text) -> list[str]:
     """The words of a name, without case ('A1_Beta-glass' -> ['a1', 'beta', 'glass'])."""
     return re.findall(r"[^\W_]+", str(text or "").casefold())
@@ -1201,6 +1223,7 @@ class Session(QObject):
             self._edit_state.before["good_i0"] = dumps(self.zones.good_i0)
             self._edit_state.before["rules"] = dumps(self.zones.rules)
             self._edit_state.before["ui"] = self._ui_part()
+            self._edit_state.before["queue"] = self._queue_part()
             if SNAPSHOT_BEFORE.search(str(description)) and self.project is not None:
                 self.backup_now(str(description))
         elif self._edit_state is not None:
@@ -1248,6 +1271,11 @@ class Session(QObject):
         """The ui values an edit can change and undo puts back (UNDOABLE_UI: the chosen sample sheet)."""
         return dumps({k: self.zones.ui.get(k) for k in UNDOABLE_UI})
 
+    def _queue_part(self) -> str:
+        """The check queue as JSON text: an edit that changes it records it for undo (a removal, a new order, Add to
+        Check). Only an edit that changed it carries it, so undoing an older edit never puts back an older queue."""
+        return dumps([[it.holder, it.zone_id, it.sid] for it in self.check_queue])
+
     def _attached_set(self) -> frozenset | None:
         z = self.zone() if self.current_zone is not None else None
         return frozenset(z.settings) if z is not None else None
@@ -1260,6 +1288,9 @@ class Session(QObject):
         after = self._snapshot(keys)
         before = Snapshot(holders={k: state.before["holders"].get(k) for k in keys}, good_i0=state.before["good_i0"],
                           rules=state.before["rules"], ui=state.before.get("ui"))
+        q_before, q_after = state.before.get("queue"), self._queue_part()
+        if q_before is not None and q_before != q_after:
+            before["queue"], after["queue"] = q_before, q_after
         self.zones_changed.emit()
         if after == before:
             # nothing changed in the holders the edit covers; a change elsewhere (a holder the edit did not name, the
@@ -1318,8 +1349,14 @@ class Session(QObject):
             self.set_holder(holder)
         self.current_zone = zid if zid is not None and self.zone(zid) is not None else (
             self.current_zone if self.zone(self.current_zone) is not None else None)
+        queue = snap.get("queue")
+        if queue is not None:                       # the edit changed the check queue: its order and rows come back
+            self.check_queue = [CheckItem(str(h), int(z), str(s)) for h, z, s in json.loads(queue)]
+            self._store_queue()
         self.zones_changed.emit()
         self.zone_selected.emit(self.zone() if self.current_zone is not None else None)
+        if queue is not None:
+            self.check_queue_changed.emit()
         self._mark_dirty()
         self.status.emit(message)
 
@@ -1373,7 +1410,7 @@ class Session(QObject):
         hz = self.holder_zones()
         zid = max((z.id for z in hz.zones), default=0) + 1
         with self.edit(f"new zone {zid}"):
-            z = Zone(id=zid, label=label or f"zone {zid}")
+            z = Zone(id=zid, label=label or f"zone {next_sample_number(hz.zones)}")
             hz.zones.append(z)
             self.current_zone = zid
         self.zone_selected.emit(z)
@@ -1446,12 +1483,18 @@ class Session(QObject):
         hz = self.holder_zones(create=False)
         if hz is None or not any(z.id == zid for z in hz.zones):
             return
+        from aurora.app.zone_tools import who
+        name = who(next(z for z in hz.zones if z.id == zid))
+        key = self.current_holder
         with self.edit(f"delete zone {zid}"):
             hz.zones = [z for z in hz.zones if z.id != zid]
+            renumber_samples(hz.zones)          # 'sample 3' becomes 'sample 2' when sample 2 goes (named ones stay)
+            # its rows leave the check queue in the same step: Ctrl+Z brings the zone and its rows back
+            self.unqueue_for_check([it for it in self.check_queue if it.holder == key and it.zone_id == zid])
             if self.current_zone == zid:
                 self.current_zone = None
                 self.zone_selected.emit(None)
-        self.status.emit(native_text(f"zone {zid} deleted · Ctrl+Z to undo"))
+        self.status.emit(native_text(f"{name} deleted · Ctrl+Z to undo"))
 
     def select_zone(self, zid: int | None) -> None:
         if zid is not None and self._no_holder():
@@ -1532,6 +1575,26 @@ class Session(QObject):
             self._store_queue()
             self.check_queue_changed.emit()
         return n
+
+    def move_in_queue(self, items, before: int) -> int:
+        """Move queue items (kept in their queue order) so they sit before the row `before` of the queue as it is now
+        (len(check_queue): at the end): the drag and drop of the Check list, and its Move up / Move down. Returns the
+        number moved (0 when the order did not change)."""
+        moving = {it if isinstance(it, CheckItem) else CheckItem(*it) for it in items}
+        q = list(self.check_queue)
+        picked = [it for it in q if it in moving]
+        if not picked:
+            return 0
+        before = max(0, min(int(before), len(q)))
+        rest = [it for it in q if it not in moving]
+        k = sum(1 for it in q[:before] if it not in moving)
+        new = rest[:k] + picked + rest[k:]
+        if new == q:
+            return 0
+        self.check_queue = new
+        self._store_queue()
+        self.check_queue_changed.emit()
+        return len(picked)
 
     def add_flag_source(self, fn) -> None:
         """Register fn(scan) -> [Flag]: flags merged into flags_of, for example AURORA's own Check verdicts."""

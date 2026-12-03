@@ -94,8 +94,10 @@ class SessionUI(QObject):
         self.last_message = ""                  # the last 'session restored' or warning text shown (tests read it)
         self.unsaved_box: QMessageBox | None = None     # the unsaved-edits question while it is open
         self._history: HistoryDialog | None = None
-        self.undo_action = shortcuts.add(self, "Undo", "Ctrl+Z", session.undo, menu="edit", section="Edit")
-        self.redo_action = shortcuts.add(self, "Redo", "Ctrl+Y", session.redo, menu="edit", section="Edit")
+        self._library = None                    # Compare's library: Ctrl+Z undoes its changes while Compare is open
+        self._library_shown = lambda: False
+        self.undo_action = shortcuts.add(self, "Undo", "Ctrl+Z", self.undo, menu="edit", section="Edit")
+        self.redo_action = shortcuts.add(self, "Redo", "Ctrl+Y", self.redo, menu="edit", section="Edit")
         self.redo_action.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
         self.history_action = shortcuts.add(self, "History…", None, self.show_history, menu="edit", section="Edit")
         self.restore_action = shortcuts.add(self, "Restore zones from a backup…", None, self.show_restore,
@@ -118,6 +120,39 @@ class SessionUI(QObject):
         on_mode_changed(self, lambda _a: self._paint(), call_now=False)     # the read-only detail reads by mode
         self._sync()
 
+    # ------------------------------------------------------------------ undo: the session, or Compare's library
+    def attach_library(self, library, shown) -> None:
+        """Compare's library has its own undo steps: Edit > Undo / Redo (Ctrl+Z, Ctrl+Y) act on them while `shown()`
+        (Compare is the page in view), on the session's steps everywhere else."""
+        self._library, self._library_shown = library, shown
+        library.history_changed.connect(self._sync)
+
+    def _lib(self):
+        try:
+            return self._library if self._library is not None and self._library_shown() else None
+        except RuntimeError:                    # the window is going away
+            return None
+
+    def undo(self) -> bool:
+        lib = self._lib()
+        if lib is None:
+            return self.session.undo()
+        if not lib.undo():
+            self.session.status.emit("nothing to undo in Compare")
+            return False
+        self.session.status.emit("undone: the last change in Compare")
+        return True
+
+    def redo(self) -> bool:
+        lib = self._lib()
+        if lib is None:
+            return self.session.redo()
+        if not lib.redo():
+            self.session.status.emit("nothing to redo in Compare")
+            return False
+        self.session.status.emit("redone: the change in Compare")
+        return True
+
     # ------------------------------------------------------------------ menu entries
     def _sync(self, *_args) -> None:
         try:
@@ -127,9 +162,15 @@ class SessionUI(QObject):
 
     def _sync_actions(self) -> None:
         st = self.session.undo_stack
-        for action, can, text, word, key, nothing in (
-                (self.undo_action, st.canUndo(), st.undoText(), "Undo", "main.undo", "nothing to undo"),
-                (self.redo_action, st.canRedo(), st.redoText(), "Redo", "main.redo", "nothing to redo")):
+        lib = self._lib()
+        steps = ((self.undo_action, st.canUndo(), st.undoText(), "Undo", "main.undo", "nothing to undo"),
+                 (self.redo_action, st.canRedo(), st.redoText(), "Redo", "main.redo", "nothing to redo"))
+        if lib is not None:                     # Compare in view: its own steps
+            steps = ((self.undo_action, lib.can_undo(), "the last change in Compare", "Undo", "main.undo",
+                      "nothing to undo in Compare"),
+                     (self.redo_action, lib.can_redo(), "the change in Compare", "Redo", "main.redo",
+                      "nothing to redo in Compare"))
+        for action, can, text, word, key, nothing in steps:
             action.setText(_menu_text(f"{word} {text}") if can and text else word)
             action.setEnabled(bool(can))
             tip = HELP[key][0]

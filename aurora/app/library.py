@@ -29,6 +29,7 @@ log = logging.getLogger("aurora.library")
 
 AUTOSAVE_MS = 800
 LIBRARY_FILE = "library.json"
+UNDO_LIMIT = 100                    # Compare's own undo steps kept (Ctrl+Z while Compare is open)
 
 
 def zone_row_label(zone_label: str, holder: str, sid: str) -> str:
@@ -51,6 +52,7 @@ class Library(QObject):
     restored = Signal()                                  # a project's library or a config was loaded (view settings too)
     saved = Signal(str)                                  # the path written by the autosave
     warning = Signal(str)                                # the library of the project could not be read (the window says)
+    history_changed = Signal()                           # an undo step was recorded, undone or redone
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
@@ -65,6 +67,12 @@ class Library(QObject):
         self._last_text: str | None = None
         self._last_npz: bytes | None = None
         self._restoring = False
+        # Compare's undo: every change of the rows (remove, move, rename, a cell, rows added) is a step. The steps
+        # are whole states (the rows are small; the spectra are shared, never copied)
+        self._past: list[tuple] = []
+        self._future: list[tuple] = []
+        self._now: tuple | None = None
+        self._applying = False
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(AUTOSAVE_MS)
@@ -72,6 +80,7 @@ class Library(QObject):
         self.changed.connect(self.touch)
         if parent is not None and hasattr(parent, "installEventFilter"):
             parent.installEventFilter(self)             # the window closes: write a pending change
+        self._now = self._state()                       # the empty library: the first change is undoable
 
     # ------------------------------------------------------------------ project, autosave
     def library_file(self) -> Path | None:
@@ -92,6 +101,13 @@ class Library(QObject):
         return own if own != path and own.is_file() else path
 
     def set_project(self, project) -> None:
+        """A project was opened: its library is restored (_set_project); Compare's undo starts again from it."""
+        try:
+            self._set_project(project)
+        finally:
+            self.reset_history()
+
+    def _set_project(self, project) -> None:
         """A project was opened: write a pending change of the previous one, then restore this project's library.
         Before any project, rows built in memory are kept and saved into the first project opened (when it has no
         library of its own). Reopening the same project keeps the library as it is."""
@@ -175,9 +191,81 @@ class Library(QObject):
         log.warning("the damaged library was kept as %s", target)
         return target
 
+    # ------------------------------------------------------------------ undo (Compare)
+    def _state(self) -> tuple:
+        rows = json.dumps([r.to_json() for r in self.requests], sort_keys=True, default=str)
+        return (rows, dict(self.spectra), {k: s.label for k, s in self.spectra.items()}, dict(self.sources),
+                dict(self.missing), float(self.default_shift))
+
+    @staticmethod
+    def _same(a: tuple, b: tuple) -> bool:
+        return a[0] == b[0] and a[1].keys() == b[1].keys() and a[2] == b[2] and a[3] == b[3] and a[4] == b[4]             and a[5] == b[5]
+
+    def _record(self) -> None:
+        """After a change: the state before it becomes an undo step (nothing when nothing changed)."""
+        if self._applying or self._restoring:
+            return
+        now = self._state()
+        if self._now is None:
+            self._now = now
+            return
+        if self._same(now, self._now):
+            return
+        self._past.append(self._now)
+        del self._past[:-UNDO_LIMIT]
+        self._future.clear()
+        self._now = now
+        self.history_changed.emit()
+
+    def reset_history(self) -> None:
+        """Forget the undo steps (another project's library is shown)."""
+        self._past.clear()
+        self._future.clear()
+        self._now = self._state()
+        self.history_changed.emit()
+
+    def can_undo(self) -> bool:
+        return bool(self._past)
+
+    def can_redo(self) -> bool:
+        return bool(self._future)
+
+    def undo(self) -> bool:
+        """Ctrl+Z in Compare: the library as it was before its last change (rows, order, labels, settings)."""
+        if not self._past:
+            return False
+        self._future.append(self._now)
+        self._apply(self._past.pop())
+        return True
+
+    def redo(self) -> bool:
+        if not self._future:
+            return False
+        self._past.append(self._now)
+        self._apply(self._future.pop())
+        return True
+
+    def _apply(self, state: tuple) -> None:
+        rows, spectra, labels, sources, missing, shift = state
+        self._applying = True
+        try:
+            self.requests = [TraceRequest.from_json(d) for d in json.loads(rows)]
+            for k, s in spectra.items():            # a rename changed the label of the shared Spectrum objects
+                s.label = labels.get(k, s.label)
+            self.spectra, self.sources, self.missing = dict(spectra), dict(sources), dict(missing)
+            self.default_shift = shift
+            self._edge_cache.clear()
+            self._now = state
+            self.changed.emit()                         # the table, the plot and the autosave follow
+        finally:
+            self._applying = False
+        self.history_changed.emit()
+
     @Slot()
     def touch(self) -> None:
-        """A row or setting changed: save the library of the project after a short delay."""
+        """A row or setting changed: save the library of the project after a short delay (and record the change for
+        Compare's undo)."""
+        self._record()
         if self._restoring or self.library_file() is None:
             return
         self._timer.start()
@@ -392,6 +480,22 @@ class Library(QObject):
         r = self.requests[row]
         self.requests.insert(row + 1, TraceRequest.from_json(r.to_json()))
         self.changed.emit()
+
+    def move_rows(self, rows: list[int], before: int) -> list[int]:
+        """Move the rows `rows` (kept in their order) before the row `before` of the table as it is now
+        (len(requests): the end): Compare's drag and drop and Move up / down. Returns their new indices."""
+        n = len(self.requests)
+        picked = sorted({i for i in rows if 0 <= i < n})
+        if not picked:
+            return []
+        before = max(0, min(int(before), n))
+        rest = [r for i, r in enumerate(self.requests) if i not in set(picked)]
+        k = sum(1 for i in range(before) if i not in set(picked))
+        new = rest[:k] + [self.requests[i] for i in picked] + rest[k:]
+        if [id(r) for r in new] != [id(r) for r in self.requests]:
+            self.requests = new
+            self.changed.emit()
+        return list(range(k, k + len(picked)))
 
     def move(self, row: int, delta: int) -> None:
         j = row + delta

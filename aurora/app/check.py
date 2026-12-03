@@ -36,9 +36,10 @@ from aurora.app.session import ALL_HOLDERS, DEFAULT_LABEL, CheckItem, Session
 from aurora.app.theme import (curve, dash, make_plot, on_theme_changed, pc, refill_tones, restyle_plot, role_pen,
                               set_item_tone, status_text)
 from aurora.app.vocab import DET_LABELS, plural
-from aurora.app.widgets import (Card, Chip, ElidedLabel, EmptyState, TaskBar, TermLabel, breakable, call_later,
-                                fit_height, overlay_host, page_scroll, set_enabled, held_file, set_plot_hint,
-                                write_error_text)
+from aurora.app.shortcuts import native_text
+from aurora.app.widgets import (Card, Chip, ElidedLabel, EmptyState, ReorderTable, TaskBar, TermLabel, breakable,
+                                call_later, fit_height, overlay_host, page_scroll, set_enabled, held_file,
+                                set_plot_hint, step_target, write_error_text)
 from aurora.core import export, qc
 from aurora.core.constants import DETS
 from aurora.core.lines import default_signal
@@ -170,13 +171,18 @@ class CheckPerspective(QWidget):
         # ---------------------------------------------------------------- Easy: the queue and its preview
         top = QSplitter(Qt.Horizontal)
         self.queue_card = qcard = Card("Spectra to check", help_anchor="51-spectra-to-check")
-        self.queue = QTableWidget(0, len(QCOLS))
+        # whole rows: Ctrl / Shift click selects several, a drag puts them elsewhere, Delete removes them (Ctrl+Z
+        # brings them back)
+        self.queue = ReorderTable(0, len(QCOLS))
         self.queue.setHorizontalHeaderLabels(QCOLS)
         self.queue.setAccessibleName("spectra to check")
         self.queue.setEditTriggers(QTableWidget.NoEditTriggers)
-        self.queue.setSelectionBehavior(QTableWidget.SelectRows)
-        self.queue.setSelectionMode(QTableWidget.SingleSelection)
         self.queue.verticalHeader().setVisible(False)
+        self.queue.rows_moved.connect(self._queue_rows_moved)
+        self.queue.delete_requested.connect(self.remove_selected)
+        self.queue.move_requested.connect(self.move_selected)
+        self.queue.itemSelectionChanged.connect(self.update_actions)
+        self._keep: list = []                   # the queue items to select again after the next fill (a move)
         self.queue.horizontalHeader().setSectionResizeMode(Q_MSG, QHeaderView.Stretch)
         self.queue.itemChanged.connect(self._queue_item_changed)
         self.queue.itemSelectionChanged.connect(self._draw_preview)
@@ -187,6 +193,18 @@ class CheckPerspective(QWidget):
         qcard.body.addWidget(self.guide_label)
         qcard.body.addWidget(self.look_for)
         qcard.body.addWidget(self.queue, 1)
+        # the order and the rows of the list: in the card's title row (Easy and Advanced)
+        self.up_btn = QPushButton("▲"); self.up_btn.clicked.connect(lambda: self.move_selected(-1))
+        self.down_btn = QPushButton("▼"); self.down_btn.clicked.connect(lambda: self.move_selected(1))
+        self.remove_btn = QPushButton("Remove selected"); self.remove_btn.clicked.connect(self.remove_selected)
+        for b, tip in ((self.up_btn, "Move the selected spectra up (Alt+Up). Dragging rows moves them too."),
+                       (self.down_btn, "Move the selected spectra down (Alt+Down). Dragging rows moves them too."),
+                       (self.remove_btn, "Take the selected spectra off this list (Delete). Nothing is deleted on disk; "
+                                         "Ctrl+Z brings them back.")):
+            b.setToolTip(native_text(tip))
+            qcard.header.addWidget(b)
+        self.up_btn.setAccessibleName("move the selected spectra up")
+        self.down_btn.setAccessibleName("move the selected spectra down")
         qrow = QHBoxLayout()
         self.tick_all_btn = QPushButton("Tick all"); self.tick_all_btn.clicked.connect(lambda: self.set_all_ok(True))
         self.untick_all_btn = QPushButton("Untick all"); self.untick_all_btn.clicked.connect(lambda: self.set_all_ok(False))
@@ -393,6 +411,14 @@ class CheckPerspective(QWidget):
         empty_reason = "the queue is empty: send spectra from Reduce with Add to Check"
         set_enabled(self.tick_all_btn, n > 0, empty_reason)
         set_enabled(self.untick_all_btn, n > 0, empty_reason)
+        picked = self.queue.selected_rows()
+        set_enabled(self.remove_btn, bool(picked), empty_reason if not n else "select spectra in the list first")
+        self.remove_btn.setText(f"Remove {len(picked)} selected" if len(picked) > 1 else "Remove selected")
+        set_enabled(self.up_btn, step_target(picked, -1, n) is not None,
+                    empty_reason if not n else ("select spectra in the list first" if not picked else "already at the top"))
+        set_enabled(self.down_btn, step_target(picked, 1, n) is not None,
+                    empty_reason if not n else ("select spectra in the list first" if not picked else
+                                                "already at the bottom"))
         ticked = [r for r in self._rows if r.state == "ready" and r.settings.include]
         saving = jobs.of(self).job("check:save") is not None
         can = has and self.library is not None and bool(ticked) and not saving
@@ -1054,7 +1080,8 @@ class CheckPerspective(QWidget):
         return qc.full_text(m) if is_advanced() else str(m)
 
     def _fill_queue(self) -> None:
-        sel = self._selected_item()
+        keep = self._keep or self._selected_items()
+        self._keep = []
         self.queue.blockSignals(True)
         self.queue.setRowCount(len(self._rows))
         for r, row in enumerate(self._rows):
@@ -1089,9 +1116,19 @@ class CheckPerspective(QWidget):
         # the Messages column keeps room for its verdict: long sample and scan names elide first (M01)
         self._fit_messages_column()
         if self._rows:
-            idx = next((i for i, row in enumerate(self._rows) if row.item == sel), 0)
-            self.queue.selectRow(idx)
+            wanted = set(keep)
+            rows = [i for i, row in enumerate(self._rows) if row.item in wanted] or [0]
+            self._select_rows(rows)
         self._draw_preview()
+
+    def _select_rows(self, rows: list[int]) -> None:
+        from PySide6.QtCore import QItemSelection, QItemSelectionModel
+        m = self.queue.model()
+        sel = QItemSelection()
+        for r in rows:
+            sel.select(m.index(r, 0), m.index(r, m.columnCount() - 1))
+        self.queue.selectionModel().select(sel, QItemSelectionModel.ClearAndSelect)
+        self.queue.setCurrentCell(rows[0], 0, QItemSelectionModel.NoUpdate)
 
     def _fit_messages_column(self) -> None:
         """The Messages column keeps the width of its chip and verdict: the Scan, then the Sample column give way
@@ -1124,6 +1161,45 @@ class CheckPerspective(QWidget):
         if fr.incomplete_ev:
             parts.append("incomplete: " + ", ".join(f"{e:.2f}" for e in fr.incomplete_ev) + " eV")
         return "\n".join(parts) or "no bad points"
+
+    def _selected_items(self) -> list[CheckItem]:
+        """The queue items of the selected rows, in the list's order."""
+        return [self._rows[r].item for r in self.queue.selected_rows() if 0 <= r < len(self._rows)]
+
+    def remove_selected(self) -> int:
+        """Remove selected (Delete): the selected spectra leave the list in one step (Ctrl+Z brings them back). Their
+        outlines and settings stay in Reduce, and files saved earlier stay on disk."""
+        items = self._selected_items()
+        if not items:
+            return 0
+        rows = self.queue.selected_rows()
+        what = plural(len(items), "spectrum")
+        with self.session.edit(f"remove {what} from Check"):
+            n = self.session.unqueue_for_check(items)
+        left = len(self._rows)
+        if left:                                # the row that took the place of the first removed one
+            self._select_rows([min(rows[0], left - 1)])
+        self.session.status.emit(native_text(f"{what} removed from Check · Ctrl+Z to undo"))
+        self.update_actions()
+        return n
+
+    def move_selected(self, delta: int) -> int:
+        """Move up / Move down (Alt+Up / Alt+Down): the selected spectra one place up or down, kept selected."""
+        before = step_target(self.queue.selected_rows(), delta, len(self._rows))
+        return self._queue_rows_moved(self.queue.selected_rows(), before) if before is not None else 0
+
+    def _queue_rows_moved(self, rows: list, before: int) -> int:
+        """A drag (or Move up / down) asked for these rows before the row `before`: the queue's order changes in one
+        undoable step and the rows stay selected."""
+        items = [self._rows[r].item for r in rows if 0 <= r < len(self._rows)]
+        if not items:
+            return 0
+        self._keep = items
+        with self.session.edit("reorder the spectra to check"):
+            n = self.session.move_in_queue(items, before)
+        if not n:
+            self._keep = []
+        return n
 
     def _selected_item(self) -> CheckItem | None:
         rows = self.queue.selectionModel().selectedRows() if self.queue.selectionModel() else []
@@ -1181,10 +1257,18 @@ class CheckPerspective(QWidget):
         if cell is None or not 0 <= cell.row() < len(self._rows):
             return
         row = self._rows[cell.row()]
+        if cell.row() not in self.queue.selected_rows():      # a right-click on another row acts on that row
+            self._select_rows([cell.row()])
+        n = len(self.queue.selected_rows())
         m = QMenu(self)
         m.addAction("Show the region in Reduce", lambda: nav.go(self, "reduce", holder=row.item.holder,
                                                                 zone=row.item.zone_id, sid=row.item.sid))
-        m.addAction("Remove from the queue", lambda: self.session.unqueue_for_check([row.item]))
+        m.addSeparator()
+        m.addAction("Move up", lambda: self.move_selected(-1)).setEnabled(
+            step_target(self.queue.selected_rows(), -1, len(self._rows)) is not None)
+        m.addAction("Move down", lambda: self.move_selected(1)).setEnabled(
+            step_target(self.queue.selected_rows(), 1, len(self._rows)) is not None)
+        m.addAction(f"Remove {n} selected from the list" if n > 1 else "Remove from the list", self.remove_selected)
         m.exec(self.queue.viewport().mapToGlobal(pos))
 
     # ------------------------------------------------------------------ preview (John's five views)

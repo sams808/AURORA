@@ -71,6 +71,8 @@ Contents
 - **Ctrl+Return** clicks the highlighted (primary) button of the current perspective, for example **Add to Check** or
   **Build the report**.
 - **Status bar**: the last thing AURORA did (zones saved, files written, report built, …).
+- The mouse wheel scrolls the page or the table under the pointer; it never changes a number box, a list or a slider
+  (click the box and type, or use its arrows), so scrolling past a setting leaves it as it was.
 
 ### 1.1 Easy and Advanced mode
 
@@ -174,7 +176,7 @@ of every zone, the good-I0 choices, the saved rules and the view memory. A sessi
 2026-11-03 14:05: they are shown, and your changes are added to them.* The file keeps a short hash of the computer
 that saved it, never its name. It is saved automatically to
 `<project>/.aurora/session.json` within a second of every change, and only when something changed: opening a project
-and looking at it writes nothing. Every change to zones, settings or good-I0 can be undone (the last 100). One stroke on a map (a
+and looking at it writes nothing. Every change to zones, settings, good-I0 or the Check list (**Add to Check**, a removal, a new order) can be undone (the last 100). One stroke on a map (a
 rectangle, a brush or lasso drag, a click) is one step however long it takes, and two strokes are two steps however
 quickly they follow; other edits of the same kind less than 1.5 s apart (typing a label) are one step, and so are **New
 sample** with the first stroke drawn into it, one **Propose zones**, one import and one restore. The **Undo** button of
@@ -201,7 +203,9 @@ kept in `.aurora/backups/` before AURORA writes over it. When edits could not be
 save), closing the window or opening another project asks first: **Export zones…** writes them to a zones_all.json
 of your choice (in Easy mode too), *Discard* goes on without them, *Cancel* stays.
 
-The Compare library is saved with the project too, in its own files (6.1); it is not part of the undo history.
+The Compare library is saved with the project too, in its own files (6.1), and has its own undo history: while
+Compare is the page in view, **Edit > Undo** (**Ctrl+Z**) and **Redo** act on the library (rows removed, moved,
+renamed or added, a cell changed; the last 100 changes), and everywhere else on the session.
 
 Vocabulary used throughout:
 
@@ -740,7 +744,9 @@ loaded)*, and the report includes every attached scan without **Load all**. When
 cache that holds fewer pixels than its .h5, the zone's pixels are recomputed on the cache's coordinates.
 
 **Delete sample** removes the selected zone without asking (the zone's right-click menu calls it **Delete**); the
-status line says *zone 3 deleted · Ctrl+Z to undo*. In Easy mode a caption above the map says what its colour shows
+status line says *sample 3 deleted · Ctrl+Z to undo*. The samples that still have their default name are numbered
+again so the numbers follow each other: with *sample 1*, *sample 2* and *sample 3*, deleting the second makes the third
+*sample 2* (a named sample keeps its name). Its rows leave the Check list in the same undo step. In Easy mode a caption above the map says what its colour shows
 (*Colour: fluorine X-rays (F Kα) counted by the detectors, summed over the energies above the edge, divided by the beam
 intensity (brighter = more signal). Drag around your sample.*), and the caption under it counts the pixels (*Region: 1
 rectangle · 6 of 12 pixels of …*).
@@ -752,7 +758,11 @@ undo step, and the session is backed up just before.
 
 ### 4.4 The zone card
 
-- Easy mode (**4 · Send to Check**): one sentence that says how the spectrum is made, with its words linked to the
+- The card is called **4 · Send to Check** in Easy mode and **Send to Check · the sample's settings per scan** in
+  Advanced mode, where it also holds the group and comment of the selected sample, the buttons that act on it
+  (**Send the zone's traces to Compare**, **Rules…**, **Propose zones**, **Stitch…**, the polygons) and, below it, one
+  settings card per scan the sample lies on (4.5).
+- Easy mode: one sentence that says how the spectrum is made, with its words linked to the
   glossary, for example *The spectrum is the F Kα X-rays counted in the step-2 window, averaged over the outlined
   pixels and added over detectors 1, 2 and 4 (detector 3 saturated: left out), divided by the beam intensity (I0), and scaled so that the
   rise at the edge is 1. Single-point spikes are removed. An electron-yield spectrum (TEY) is made the same way.* An
@@ -763,7 +773,10 @@ undo step, and the session is backed up just before.
   (off by default in the earlier SGM XAS GUI)*: the saved files hold the zone mean, John Bussey's reduction). **Add to Check**
   (**Ctrl+Return**) queues the selected sample on the current scan for Check (disabled while the outline holds no
   pixel, or saying why: the sample lies on another scan, or on a stack that stopped early); the status line counts
-  what waits (*1 alpha on 09:27 added to Check (1 waiting)*) and the link **Go to Check** appears next to the button.
+  what waits (*1 alpha on 09:27 added to Check (1 waiting)*), the button then reads **✓ In Check** while that sample
+  and scan are in the list, the link **Go to Check** appears next to it, and the Check button of the left rail
+  shows the count (*Check · 1*). **Add to Check** is in both modes; **Ctrl+Z** takes the spectrum off the list
+  again.
   Settings that do not exist yet are made from the Easy defaults.
   A sample still called *zone 1* gets a field *Name this sample (Enter; Esc keeps 'zone 1'):* under the map with the
   focus (John Bussey's GUI asked for a label); typing offers the sample sheet's names not used yet: **Enter** names it
@@ -971,8 +984,11 @@ beamtime folder is read-only …*), and **Show in Compare without saving** adds 
 Compare (2 rows) · Open folder · Go to Compare*, the file names in its tooltip.
 
 A row with a bad message starts unticked. A row whose scan cannot be read shows *✗ bad* with the reason (and the error
-is reported once). **Tick all** and **Untick all** change every row. Right-click a row for *Show the region in Reduce*
-and *Remove from the queue*. A queued scan whose holder was never checked (no sgm_report summary, no earlier check)
+is reported once). **Tick all** and **Untick all** change every row. Click a row to select it, **Ctrl**-click or
+**Shift**-click to select several. Drag selected rows to another place in the list, or use **▲** / **▼** in the card's
+title row (**Alt+Up** / **Alt+Down**); **Remove selected** (**Delete**) takes them off the list (their outlines and any
+saved files stay). Each of these is one undo step (**Ctrl+Z**). Right-click a row for *Show the region in Reduce*,
+*Move up*, *Move down* and *Remove from the list*. A queued scan whose holder was never checked (no sgm_report summary, no earlier check)
 gets the count-rate probe of its holder in the background, so the messages can name saturated SDDs and an invalid I0.
 The queue is saved with the session: **Reload** and a restart keep it.
 
@@ -1109,8 +1125,11 @@ defaults** rewrites them (a trace normalised already, such as a zone trace from 
 
 Each column has its own editor: a list for Norm, Signal and E0, a number box with its unit for the energies. A value
 that cannot be used (a word in Shift eV, a window that ends before it starts) is put back, and the reason stays in the
-message line under the table until **Dismiss** or the next message. **Remove**, **Remove sample** (all rows of the
-file), **▲** **▼** reorder, **Show all** / **Hide all**, and in Advanced mode **default shift for new rows** (eV, John
+message line under the table until **Dismiss** or the next message. Click a row to select it, **Ctrl**-click or
+**Shift**-click to select several: the selected rows' curves are drawn thicker and on top in the stacked plot. Drag
+selected rows to another place, or use **▲** **▼** (**Alt+Up** / **Alt+Down**); **Remove selected** (**Delete**) removes
+them, and **Ctrl+Z** brings back any change of the library while Compare is open (1.4). **Remove sample** (all rows of
+the file), **Show all** / **Hide all**, and in Advanced mode **default shift for new rows** (eV, John
 Bussey's default energy shift). The windows row under the table (*windows of the selected rows, eV from E0*) writes
 **pre**, **post** and **E0 derivative smoothing** into the selected rows (all rows when none is selected) with
 **Apply**. In Advanced mode the table scrolls sideways and the Label column keeps a readable width; right-click the

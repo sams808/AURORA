@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.4 (2026-12-02)
+- Check and Compare lists: Ctrl-click or Shift-click (⌘-click on a Mac) selects several rows; drag them to reorder,
+  or use ▲ / ▼ (Alt+Up / Alt+Down), which now move every selected row; **Remove selected** (Delete, or the Mac
+  delete key) removes them. In Compare the selected rows' curves are drawn thicker and on top.
+- Undo: removing, reordering and adding spectra in the Check list are undo steps (Ctrl+Z); deleting a sample takes
+  its rows off the list in the same step. While Compare is shown, Ctrl+Z / Ctrl+Y undo and redo the library's own
+  changes (rows removed, moved, renamed or added, a cell; the last 100).
+- **Add to Check** is in Advanced mode too. After a send the button reads **✓ In Check**, **Go to Check** appears next
+  to it, and the Check button of the left rail shows how many spectra wait (*Check · 3*).
+- Sample numbers follow each other: deleting *sample 2* makes *sample 3* the new *sample 2* (named samples keep their
+  name; the lists of Reduce and Survey number by position).
+- The mouse wheel scrolls the page or table under the pointer and never changes a number box, a list or a slider.
+- Reduce, Advanced mode: the zone card is titled *Send to Check · the sample's settings per scan*.
+
 ## 0.4.3 (2026-11-30)
 - Check no longer stays on "reading" for ever with many spectra on custom detector windows. Each queue refresh
   attached one more "refresh when done" callback to every detector-window read still running, so each finished read

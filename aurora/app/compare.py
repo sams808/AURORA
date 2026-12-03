@@ -25,9 +25,9 @@ from aurora.app.shortcuts import native_text
 from aurora.app.theme import (CURVE_NAMES, CURVES, curve, dash, label_for, make_plot, min_height, on_theme_changed,
                               role_pen, set_tone, swatch_icon)
 from aurora.app.vocab import edge_words, plural, signal_label, unit_suffix
-from aurora.app.widgets import (Card, Chip, ElidedLabel, EmptyState, FlowLayout, call_later, default_dir,
-                                default_path, fit_height, guarded_write, notify_saved, overlay_host, page_scroll, pair,
-                                remember_dir, set_enabled, set_plot_hint)
+from aurora.app.widgets import (Card, Chip, ElidedLabel, EmptyState, FlowLayout, ReorderTable, call_later,
+                                default_dir, default_path, fit_height, guarded_write, notify_saved, overlay_host,
+                                page_scroll, pair, remember_dir, set_enabled, set_plot_hint, step_target)
 from aurora.core.compare import (E0_MODE_TEXT, E0_MODES, NORMS, derivative, difference, export_wide_csv,
                                  legacy_auto_windows, local_peaks, sidecar_path, stack_offsets)
 
@@ -197,8 +197,8 @@ class ComparePerspective(QWidget):
         self.op_buttons: dict[str, QPushButton] = {}
         for text, fn, key in (("Remove", self._remove_rows, "remove"), ("Remove sample", self._remove_sample, "remove_sample"),
                               ("Rename", self._rename, "rename"), ("Duplicate", lambda: self._row_op(self.lib.duplicate), "duplicate"),
-                              ("▲", lambda: self._row_op(lambda r: self.lib.move(r, -1)), "up"),
-                              ("▼", lambda: self._row_op(lambda r: self.lib.move(r, 1)), "down"),
+                              ("▲", lambda: self.move_selected(-1), "up"),
+                              ("▼", lambda: self.move_selected(1), "down"),
                               ("Show all", lambda: self.lib.set_all("show", True), "show_all"),
                               ("Hide all", lambda: self.lib.set_all("show", False), "hide_all")):
             b = QPushButton(text); b.clicked.connect(fn)
@@ -223,9 +223,16 @@ class ComparePerspective(QWidget):
         cl.addWidget(self.easy_chip); cl.addWidget(self.easy_reset_btn)
         self.easy_chip_box.hide()
         left.header.addWidget(self.easy_chip_box)
-        self.table = QTableWidget(0, len(COLS))
+        # whole rows: Ctrl / Shift click selects several (their curves are drawn thicker), a drag puts them
+        # elsewhere, Delete removes them; Ctrl+Z undoes any change of the library while Compare is open
+        self.table = ReorderTable(0, len(COLS))
         self.table.setHorizontalHeaderLabels(COLS)
         self.table.setAccessibleName("library of spectra")
+        self.table.rows_moved.connect(self._rows_moved)
+        self.table.delete_requested.connect(self._remove_rows)
+        self.table.move_requested.connect(self.move_selected)
+        self.table.itemSelectionChanged.connect(self._highlight)
+        self._curves: dict[int, tuple] = {}             # table row -> (curve, colour, dash) of the stacked plot
         self.table.setHorizontalScrollMode(QTableWidget.ScrollPerPixel)
         self.table.itemChanged.connect(self._item_changed)
         self.table.itemSelectionChanged.connect(self._draw_diagnostics)
@@ -368,6 +375,7 @@ class ComparePerspective(QWidget):
         self.deriv_smooth.valueChanged.connect(self.replot)
         self.default_shift.valueChanged.connect(self._default_shift_changed)
         library.changed.connect(self._fill_table)
+        library.changed.connect(self._drop_note)
         library.changed.connect(self.replot)
         library.changed.connect(self.update_actions)
         library.changed.connect(self._check_missing)
@@ -420,8 +428,14 @@ class ComparePerspective(QWidget):
         shown = any(r.show for r in self.lib.requests)
         set_enabled(self.export_btn, shown, "add spectra and tick Show first")
         set_enabled(self.head_buttons["Save config…"], has, "the library is empty")
-        for text in ("Remove", "Remove sample", "Rename", "Duplicate", "▲", "▼"):
+        for text in ("Remove", "Remove sample", "Rename", "Duplicate"):
             set_enabled(self.op_buttons[text], bool(sel), "select a row first" if has else "the library is empty")
+        n = len(self.lib.requests)
+        for text, d, end in (("▲", -1, "already at the top"), ("▼", 1, "already at the bottom")):
+            set_enabled(self.op_buttons[text], step_target(sel, d, n) is not None,
+                        "the library is empty" if not has else ("select a row first" if not sel else end))
+        rm = self.op_buttons["Remove"]
+        rm.setText(f"Remove {len(sel)} selected" if len(sel) > 1 else "Remove selected")
         for text in ("Show all", "Hide all"):
             set_enabled(self.op_buttons[text], has, "the library is empty")
         set_enabled(self.diff_btn, len(sel) == 2, native_text("select exactly two rows (Ctrl-click)"))
@@ -748,15 +762,58 @@ class ComparePerspective(QWidget):
     def selected_rows(self) -> list[int]:
         return sorted({i.row() for i in self.table.selectedIndexes()})
 
+    def _drop_note(self) -> None:
+        if getattr(self, "_note_once", False) and self.message.property("aurora_tone") == "ok":
+            self._note_once = False
+            self.clear_message()
+
+    def _select(self, rows: list[int]) -> None:
+        from PySide6.QtCore import QItemSelection, QItemSelectionModel
+        m = self.table.model()
+        sel = QItemSelection()
+        for r in rows:
+            if 0 <= r < self.table.rowCount():
+                sel.select(m.index(r, 0), m.index(r, m.columnCount() - 1))
+        self.table.selectionModel().select(sel, QItemSelectionModel.ClearAndSelect)
+        if rows:
+            self.table.setCurrentCell(rows[0], COL["label"], QItemSelectionModel.NoUpdate)
+
+    def _rows_moved(self, rows: list, before: int) -> None:
+        """A drag (or ▲ / ▼, Alt+Up / Alt+Down) moved the selected rows before the row `before`: they stay selected."""
+        self._select(self.lib.move_rows(rows, before))
+
+    def move_selected(self, delta: int) -> None:
+        rows = self.selected_rows()
+        before = step_target(rows, delta, len(self.lib.requests))
+        if before is not None:
+            self._rows_moved(rows, before)
+
+    def _highlight(self) -> None:
+        """The selected rows' curves are drawn thicker and on top, so a row is easy to find in the plot."""
+        sel = set(self.selected_rows())
+        for i, (item, colour, style) in list(self._curves.items()):
+            try:
+                item.setPen(pg.mkPen(colour, width=3.2 if i in sel else 1.4, style=style))
+                item.setZValue(5 if i in sel else 0)
+            except RuntimeError:                       # the plot was cleared meanwhile
+                self._curves.pop(i, None)
+
     def _row_op(self, fn) -> None:
         rows = self.selected_rows()
         if rows:
             fn(rows[0])
 
     def _remove_rows(self) -> None:
+        """Remove selected (Delete): the selected rows leave the library in one step; Ctrl+Z brings them back."""
         rows = self.selected_rows()
         if rows:
             self.lib.remove(rows)
+            left = len(self.lib.requests)
+            if left:
+                self._select([min(rows[0], left - 1)])
+            self.say(native_text(f"{plural(len(rows), 'row')} removed · Ctrl+Z brings "
+                                 f"{'them' if len(rows) > 1 else 'it'} back"), "ok")
+            self._note_once = True              # the next change of the library takes this note away
 
     def _remove_sample(self) -> None:
         for lab in {self.lib.requests[i].label for i in self.selected_rows() if i < len(self.lib.requests)}:
@@ -1006,6 +1063,7 @@ class ComparePerspective(QWidget):
     def replot(self) -> None:
         self.plot.clear()
         self._trace_labels = []
+        self._curves = {}
         traces = self.plot_traces()
         if not traces:
             self.status.setText("add saved spectra, or send a zone from Reduce" if mode.is_advanced() else
@@ -1039,7 +1097,7 @@ class ComparePerspective(QWidget):
                     drawn.append(t)
                 continue
             pen = pg.mkPen(t.colour, width=1.4, style=dash(t.i))
-            self.plot.plot(t.E, t.y, pen=pen, connect="finite")
+            self._curves[t.i] = (self.plot.plot(t.E, t.y, pen=pen, connect="finite"), t.colour, dash(t.i))
             if t.nr.e0_note:
                 notes.append(t.r.key)
             if "step negative" in t.nr.note:                # kept as measured (compare.negative_step_note)
@@ -1085,6 +1143,7 @@ class ComparePerspective(QWidget):
                                 + (f"; the signal falls across the edge on {', '.join(falling)} (negative edge step, kept as "
                                    "measured)" if falling else ""))
         self.peaks_label.setText("peak maxima (shifted energies): " + " · ".join(peaks_txt) if peaks_txt else "")
+        self._highlight()
         self._spread_labels()
         self.update_actions()
 

@@ -30,9 +30,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, QThread, QTimer, QUrl, Qt, Signal, Slot
 from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import (QAbstractScrollArea, QFrame, QHBoxLayout, QLabel, QLayout, QMainWindow, QMessageBox,
-                               QProgressBar, QPushButton, QScrollArea, QSizePolicy, QStyle, QStyleOption, QToolButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QFrame, QHBoxLayout, QLabel, QLayout, QMainWindow, QMessageBox,
+                               QProgressBar, QPushButton, QScrollArea, QSizePolicy, QStyle, QStyleOption, QTableWidget,
+                               QToolButton, QVBoxLayout, QWidget)
 
 from aurora.core.cancel import CancelToken, Cancelled, cancellable
 
@@ -1223,3 +1223,152 @@ def set_plot_hint(plot, text: str | None) -> None:
         item.hideAxis(ax)
     item._aurora_axes_hidden = True
     item.getViewBox().setRange(xRange=(0, 1), yRange=(0, 1), padding=0, disableAutoRange=True)
+
+
+# ----------------------------------------------------------------------------- tables whose rows the user orders
+class ReorderTable(QTableWidget):
+    """A table whose rows are a list the user orders and prunes (the Check list, the Compare library): whole rows are
+    selected (Ctrl / Shift click for several), dragged to a new place, and removed with Delete or Backspace.
+
+    The table never moves or deletes a row itself: it says what the user asked (rows_moved(rows, before),
+    delete_requested(), move_requested(-1 | +1) for Alt+Up / Alt+Down) and the owner changes its list, then fills the
+    table again. Qt's own internal move would clear the dragged cells and lose the cell widgets (the Messages chips,
+    the swatches), so the drag is started here (no clear-or-remove after it) and the drop only says rows_moved."""
+
+    rows_moved = Signal(list, int)          # the selected rows (sorted), the row they go before (rowCount(): the end)
+    delete_requested = Signal()
+    move_requested = Signal(int)
+
+    def __init__(self, rows: int = 0, columns: int = 0, parent: QWidget | None = None):
+        super().__init__(rows, columns, parent)
+        self.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.setDragEnabled(True)
+        self.setAcceptDrops(True)
+        self.viewport().setAcceptDrops(True)
+        self.setDragDropMode(QAbstractItemView.DragDrop)
+        self.setDragDropOverwriteMode(False)          # the line between two rows, not a cell
+        self.setDropIndicatorShown(True)
+        self.setDefaultDropAction(Qt.MoveAction)
+
+    def selected_rows(self) -> list[int]:
+        return sorted({i.row() for i in self.selectedIndexes()})
+
+    def startDrag(self, actions) -> None:       # noqa: N802 (Qt's name)
+        from PySide6.QtGui import QDrag
+        idx = self.selectedIndexes()
+        if not idx:
+            return
+        drag = QDrag(self)
+        drag.setMimeData(self.model().mimeData(idx))
+        drag.exec(Qt.MoveAction)                    # a move cursor (macOS shows '+' on a copy); the cells stay: the
+                                                    # owner reorders its list and fills the table again
+
+    def drop_row(self, pos) -> int:
+        """The row a drop at `pos` (viewport coordinates) goes before: the upper half of a row is before it, the lower
+        half after it, below the last row the end."""
+        idx = self.indexAt(pos)
+        if not idx.isValid():
+            return self.rowCount()
+        rect = self.visualRect(idx)
+        return idx.row() + (1 if pos.y() > rect.center().y() else 0)
+
+    def dragEnterEvent(self, ev) -> None:       # noqa: N802
+        if ev.source() is self:
+            super().dragEnterEvent(ev)
+            ev.setDropAction(Qt.MoveAction)
+            ev.accept()
+        else:
+            ev.ignore()
+
+    def dragMoveEvent(self, ev) -> None:        # noqa: N802
+        if ev.source() is self:
+            super().dragMoveEvent(ev)               # paints the drop line
+            ev.setDropAction(Qt.MoveAction)
+            ev.accept()
+        else:
+            ev.ignore()
+
+    def dropEvent(self, ev) -> None:            # noqa: N802
+        if ev.source() is not self:
+            ev.ignore()
+            return
+        rows = self.selected_rows()
+        before = self.drop_row(ev.position().toPoint())
+        ev.setDropAction(Qt.MoveAction)
+        ev.accept()
+        self.setState(QAbstractItemView.NoState)     # the drop line goes away
+        self.viewport().update()
+        if rows:
+            # after the drag has ended: the owner refills the table, which deletes the items Qt still holds now
+            call_later(self, lambda r=rows, b=before: self.rows_moved.emit(r, b))
+
+    def keyPressEvent(self, ev) -> None:        # noqa: N802
+        editing = self.state() == QAbstractItemView.EditingState
+        if not editing and ev.key() in (Qt.Key_Delete, Qt.Key_Backspace) and self.selected_rows():
+            ev.accept()
+            self.delete_requested.emit()
+            return
+        if not editing and ev.modifiers() & Qt.AltModifier and ev.key() in (Qt.Key_Up, Qt.Key_Down):
+            ev.accept()
+            self.move_requested.emit(-1 if ev.key() == Qt.Key_Up else 1)
+            return
+        super().keyPressEvent(ev)
+
+
+def moved_block(rows: list[int], before: int, n: int) -> list[int]:
+    """Where the rows `rows` (sorted) land when moved before row `before` of a list of n: their new indices, to keep
+    them selected after the move."""
+    before = max(0, min(int(before), n))
+    k = sum(1 for i in range(before) if i not in set(rows))
+    return list(range(k, k + len(rows)))
+
+
+def step_target(rows: list[int], delta: int, n: int) -> int | None:
+    """The `before` row of a one-step move of the selected block (Move up: delta -1, Move down: +1); None at an end."""
+    if not rows:
+        return None
+    if delta < 0:
+        return rows[0] - 1 if rows[0] > 0 else None
+    return rows[-1] + 2 if rows[-1] < n - 1 else None
+
+
+# ----------------------------------------------------------------------------- no value change by the scroll wheel
+class _NoWheelOnFields(QObject):
+    """The wheel never changes a number field, a drop-down list or a slider: over one, it scrolls the page or the
+    table around it instead (a turn of the wheel while scrolling past a field changed its value unnoticed)."""
+
+    def eventFilter(self, obj, ev) -> bool:     # noqa: N802
+        if ev.type() != QEvent.Wheel:
+            return False
+        from PySide6.QtWidgets import QAbstractSlider, QAbstractSpinBox, QComboBox, QScrollBar
+        field = obj
+        for _ in range(2):                          # the line edit inside a spin box or an editable combo too
+            if field is None or not isinstance(field, QWidget):
+                return False
+            if isinstance(field, (QAbstractSpinBox, QComboBox)) or (
+                    isinstance(field, QAbstractSlider) and not isinstance(field, QScrollBar)):
+                break
+            field = field.parentWidget()
+        else:
+            return False
+        area = field.parentWidget()
+        while area is not None and not isinstance(area, QAbstractScrollArea):
+            area = area.parentWidget()
+        if area is not None:
+            bar = area.horizontalScrollBar() if ev.angleDelta().x() and not ev.angleDelta().y() else \
+                area.verticalScrollBar()
+            if bar is not None and bar.isVisible():
+                from PySide6.QtWidgets import QApplication
+                QApplication.sendEvent(bar, ev)
+        return True                                 # the field itself never sees it
+
+
+def install_no_wheel(app) -> QObject:
+    """Install the filter on the application (main.create_app); returns it (a child of the application)."""
+    f = getattr(app, "_aurora_no_wheel", None)
+    if f is None:
+        f = _NoWheelOnFields(app)
+        app.installEventFilter(f)
+        app._aurora_no_wheel = f
+    return f

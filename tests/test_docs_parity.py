@@ -37,7 +37,7 @@ ALLOWED = {
     "Open log folder": "crash.show_error: the error dialog of a failed task (modal)",
     "Project": "home: the title of the summary card while no scan is selected",
     "Show the region in Reduce": "check._queue_menu: right-click menu of a queued spectrum (exec)",
-    "Remove from the queue": "check._queue_menu: right-click menu of a queued spectrum (exec)",
+    "✓ In Check": "reduce: the text of Add to Check while the selected sample on the scan is in the Check list",
     "Show": "report: the button inside each Findings row (an item widget)",
     "Treat as a sample scan": "home.scan_context_menu: right-click menu of a test stack (exec)",
     "Treat as a test": "home.scan_context_menu: right-click menu of a stack (exec)",

@@ -707,7 +707,7 @@ class SurveyPerspective(QWidget):
         self.zone_table.blockSignals(True)
         self.zone_table.setRowCount(len(zones))
         for r, z in enumerate(zones):
-            it = QTableWidgetItem(str(z.id)); it.setData(Qt.UserRole, z.id)
+            it = QTableWidgetItem(str(r + 1)); it.setData(Qt.UserRole, z.id)    # its place: no gap after a delete
             self.zone_table.setItem(r, 0, it)
             self.zone_table.setItem(r, 1, QTableWidgetItem(shown_label(z)))     # Easy: 'sample 1', not 'zone 1'
             self.zone_table.setItem(r, 2, QTableWidgetItem(z.group))

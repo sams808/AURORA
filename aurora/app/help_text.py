@@ -326,7 +326,9 @@ HELP: dict[str, tuple[str, str, str]] = {
                     "and Cancel. The results are kept in .aurora/qc.json.", "Run the checks on every holder",
                     "52-the-holder-checks-advanced"),
     "check.queue": ("The spectra sent from Reduce with Add to Check: one row per sample and scan, with AURORA's "
-                    "checks. Tick Looks OK for the ones to keep; right-click for more.",
+                    "checks. Tick Looks OK for the ones to keep. Ctrl-click or Shift-click selects several rows; drag "
+                    "them to reorder; Delete removes them from the list (Ctrl+Z brings them back); right-click for "
+                    "more.",
                     "spectra to check", "51-spectra-to-check"),
     "check.tick_all": ("Tick 'Looks OK' on every row of the queue.", "Tick all", "51-spectra-to-check"),
     "check.untick_all": ("Untick 'Looks OK' on every row of the queue.", "Untick all", "51-spectra-to-check"),
@@ -370,13 +372,15 @@ HELP: dict[str, tuple[str, str, str]] = {
                             "XAS GUI); it replaces the rows.", "Load config", "61-loading"),
     "compare.export": ("Write a wide CSV of the shown traces as processed, the figure drawn again at the Figure size "
                        "(PNG, SVG, PDF) and the config JSON.", "Export", "64-diagnostics-and-export"),
-    "compare.remove": ("Remove the selected rows.", "Remove", "62-the-table"),
+    "compare.remove": ("Remove the selected rows (Delete). Ctrl-click or Shift-click selects several; Ctrl+Z "
+                       "brings them back.", "Remove selected", "62-the-table"),
     "compare.remove_sample": ("Remove every row of the selected rows' samples.", "Remove sample", "62-the-table"),
     "compare.rename": ("Rename the selected sample.", "Rename", "62-the-table"),
     "compare.duplicate": ("Duplicate the selected row (another normalisation or shift of the same spectrum).",
                           "Duplicate", "62-the-table"),
-    "compare.up": ("Move the selected row up.", "Move up", "62-the-table"),
-    "compare.down": ("Move the selected row down.", "Move down", "62-the-table"),
+    "compare.up": ("Move the selected rows up (Alt+Up). Dragging rows moves them too.", "Move up", "62-the-table"),
+    "compare.down": ("Move the selected rows down (Alt+Down). Dragging rows moves them too.", "Move down",
+                     "62-the-table"),
     "compare.show_all": ("Tick Show on every row.", "Show all", "62-the-table"),
     "compare.hide_all": ("Untick Show on every row.", "Hide all", "62-the-table"),
     "compare.pre_lo": ("Start of the pre-edge window, eV from E0.", "pre-edge window start", "62-the-table"),
@@ -667,7 +671,7 @@ EASY_TEXT: dict[str, tuple[str, str]] = {
                         "draw the zones on the stack map, choose per scan what goes into the report"),
     "reduce.title.window": ("Which X-rays to count", "XRF window"),
     "reduce.title.map": ("Outline the sample", "Stack map"),
-    "reduce.title.zone": ("Send to Check", "Zone"),
+    "reduce.title.zone": ("Send to Check", "Send to Check · the sample's settings per scan"),
     "reduce.no_zone": ("select a sample first", "select a zone first"),
     "reduce.zone_empty": ("the sample has no outline yet", "the zone is empty"),
     "reduce.nothing": ("nothing outlined: drag over the map around your sample",

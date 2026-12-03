@@ -91,9 +91,16 @@ class SnapshotCommand(QUndoCommand):
         if first:
             self.setText(other.text().replace(f"zone {self.place_after[1]}", "a new zone"))
         # the newer edit starts where this one ended: keep this 'before', take its 'after'
+        queue_after = self.after.get("queue")
         self.after = Snapshot(holders={**self.after["holders"], **other.after["holders"]},
                               good_i0=other.after["good_i0"], rules=other.after.get("rules"),
                               ui=other.after.get("ui"))
+        # the check queue (only in an edit that changed it): the first 'before' that has it, the last 'after'
+        if "queue" in other.after:
+            self.before.setdefault("queue", other.before.get("queue"))
+            self.after["queue"] = other.after["queue"]
+        elif queue_after is not None:
+            self.after["queue"] = queue_after
         self.place_after = other.place_after
         self.when = other.when
         if self.after == self.before:

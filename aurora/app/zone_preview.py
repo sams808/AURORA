@@ -410,8 +410,9 @@ class ZonePreviewCard(Card):
         return sample_name(z, self._next_id())
 
     def _next_id(self) -> int:
+        from aurora.app.session import next_sample_number
         hz = self.session.holder_zones(create=False) if self.session.project is not None else None
-        return max((zz.id for zz in (hz.zones if hz else [])), default=0) + 1
+        return next_sample_number(hz.zones if hz else [])
 
     def _say(self, emission: str, xas: str = "", summary: str | None = None) -> None:
         self.emission.show_message(emission)

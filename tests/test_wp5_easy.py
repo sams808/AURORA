@@ -91,7 +91,7 @@ def test_easy_compare_columns_and_limit(qapp, demo):
     ws = visible_interactive(win.compare)
     assert 0 < len(ws) <= 12, [type(w).__name__ + ":" + getattr(w, "text", lambda: "")() for w in ws]
     texts = {w.text() for w in ws if isinstance(w, QAbstractButton)}
-    assert {"Add saved spectra…", "Remove", "▲", "▼", "Show all", "Hide all", "Export…"} <= texts
+    assert {"Add saved spectra…", "Remove selected", "▲", "▼", "Show all", "Hide all", "Export…"} <= texts
     # the diagnostics card stays: it is how a user checks the larch E0 and the lines
     assert win.compare.diag.isVisible()
     # Send the zone's traces to Compare is Advanced

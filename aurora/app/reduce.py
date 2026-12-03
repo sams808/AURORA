@@ -660,8 +660,8 @@ class ReducePerspective(QWidget):
         mark_advanced(self.load_all_btn, self.show_row,
                       self.propose_btn, self.stitch_btn, self.load_poly_btn, self.save_poly_btn, self.group_box,
                       self.comment_box, self.z_info, self.send_btn, self.rules_btn, self.cards_area, self.map_hint)
-        mark_easy(self.step4_line, self.add_check_btn, self.map_caption, *self._badges)
-        session.check_queue_changed.connect(self._paint_next_link)
+        mark_easy(self.step4_line, self.map_caption, *self._badges)       # Add to Check: both modes
+        session.check_queue_changed.connect(self.update_actions)      # '✓ In Check' and the link's count
         on_mode_changed(self, self._mode_changed)
         self.update_actions()
 
@@ -777,7 +777,7 @@ class ReducePerspective(QWidget):
                                                 "the file holds one polygon: the sample must be exactly one polygon"))
         set_enabled(self.rules_btn, has, NO_PROJECT)
         k, _m, _sd = self.region_count()
-        set_enabled(self.add_check_btn, k > 0,
+        set_enabled(self.add_check_btn, k > 0 and not self.in_check(),
                     NO_PROJECT if not has else ("pick a scan in step 1" if _sd is None else
                                                 (self.preview_message(z, _sd) if zone_drawn(z) else
                                                  say("reduce.nothing"))))
@@ -801,13 +801,28 @@ class ReducePerspective(QWidget):
             if hz and hz.zones:
                 ses.select_zone(hz.zones[0].id)
 
+    def in_check(self) -> bool:
+        """Whether the selected sample on the selected scan is already in the Check list."""
+        ses = self.session
+        sd = self.current_stack() if ses.project is not None else None
+        if sd is None or ses.current_zone is None:
+            return False
+        return CheckItem(ses.current_holder, ses.current_zone, sd.id) in ses.check_queue
+
     def _paint_next_link(self) -> None:
-        """'Go to Check ›' in the step-4 row while spectra wait in Check (Easy mode)."""
+        """'Go to Check ›' beside Add to Check while spectra wait there (the count in its tooltip and on the rail), and
+        the button itself says
+        '✓ In Check' once the selected sample on this scan is in the list (both modes)."""
         from aurora.app.theme import TOKENS
         n = len(self.session.check_queue) if self.session.project is not None else 0
         self.next_link.setText(f"<a href='check' style='color:{TOKENS['link']}'>Go to Check ›</a>")
         self.next_link.setToolTip(f"{plural(n, 'spectrum')} waiting in Check" if n else "")
-        self.next_link.setVisible(n > 0 and not is_advanced())
+        self.next_link.setVisible(n > 0)
+        queued = self.in_check()
+        self.add_check_btn.setText("✓ In Check" if queued else "Add to Check")
+        if queued:
+            set_enabled(self.add_check_btn, False, "this sample on this scan is in the Check list already: Go to "
+                                                   "Check to see it")
 
     def _new_zone(self) -> None:
         if self.session.new_zone() is None:
@@ -1465,9 +1480,9 @@ class ReducePerspective(QWidget):
         hz = self.session.holder_zones(create=False)
         self.zone_list.blockSignals(True)
         self.zone_list.clear()
-        for z in (hz.zones if hz else []):
+        for pos, z in enumerate(hz.zones if hz else [], 1):          # its place: no gap after a delete
             n = sum(1 for s in z.settings.values() if s.include)
-            it = QListWidgetItem(f"{z.id}  {shown_label(z)}" + (f"  ({z.group})" if z.group else "")
+            it = QListWidgetItem(f"{pos}  {shown_label(z)}" + (f"  ({z.group})" if z.group else "")
                                  + f"  · {plural(n, 'scan')}")
             it.setToolTip(it.text())
             it.setData(Qt.UserRole, z.id)
@@ -1851,7 +1866,8 @@ class ReducePerspective(QWidget):
                     st.line, st.roi = ch["line"], (dict(ch["roi"]) if ch.get("roi") else None)
                 st.n = k
                 z.settings[sd.id] = st
-        n = self.session.queue_for_check([CheckItem(self.session.current_holder, z.id, sd.id)])
+            # in the same step: Ctrl+Z takes it off the Check list again
+            n = self.session.queue_for_check([CheckItem(self.session.current_holder, z.id, sd.id)])
         # a default name would be saved as it is (the earlier GUI asked for a label first): ask for one here
         unnamed = ""                            # the name field below says how (the status line stays short: M24)
         if DEFAULT_LABEL.match(z.label):

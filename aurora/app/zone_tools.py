@@ -54,10 +54,17 @@ IDLE_POLYGON_ERASE = "Click the corners of the part to erase · double-click clo
 _DEFAULT_LABEL = re.compile(r"^zone \d+$")
 
 
+def default_number(z) -> str:
+    """The number of a zone that keeps its default label ('zone 2' -> '2'; renumbered after a delete, see
+    session.renumber_samples), else its id."""
+    label = (getattr(z, "label", "") or "").strip()
+    return label[5:] if _DEFAULT_LABEL.match(label) else str(getattr(z, "id", "")).strip()
+
+
 def zone_name(z: Zone) -> str:
     """"zone 3 'NaF'", or "zone 3" when the zone still has its default label."""
     label = (z.label or "").strip()
-    return f"zone {z.id}" if not label or _DEFAULT_LABEL.match(label) else f"zone {z.id} '{label}'"
+    return f"zone {default_number(z)}" if not label or _DEFAULT_LABEL.match(label) else f"zone {z.id} '{label}'"
 
 
 def sample_name(z, next_id: int = 0) -> str:
@@ -71,7 +78,7 @@ def sample_name(z, next_id: int = 0) -> str:
     if not zid:
         return "the new sample"
     label = (getattr(z, "label", "") or "").strip()
-    return label if label and not _DEFAULT_LABEL.match(label) else f"sample {zid}"
+    return label if label and not _DEFAULT_LABEL.match(label) else f"sample {default_number(z)}"
 
 
 def who(z) -> str:
@@ -99,7 +106,7 @@ def shown_label(z) -> str:
     from aurora.app.mode import is_advanced
     label = (getattr(z, "label", "") or "").strip()
     if not is_advanced() and (not label or _DEFAULT_LABEL.match(label)):
-        return f"sample {getattr(z, 'id', '')}".strip()
+        return f"sample {default_number(z)}".strip()
     return label
 
 
@@ -359,8 +366,10 @@ class ZoneEditor(QObject):
         return np.where(self._brush_mask)[0]
 
     def _next_id(self) -> int:
+        """The number the hint gives a zone a stroke starts (its default label's number, session.new_zone)."""
+        from aurora.app.session import next_sample_number
         hz = self.session.holder_zones(create=False)
-        return max((z.id for z in (hz.zones if hz else [])), default=0) + 1
+        return next_sample_number(hz.zones if hz else [])
 
     def _empty_draw_reason(self, pts) -> str:
         if self.where == "Survey":

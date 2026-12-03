@@ -169,6 +169,12 @@ class MainWindow(QMainWindow):
         self.library = Library(self)
         self.library.warning.connect(lambda m: self.session.warned.emit("Compare library", m))
         self.compare = ComparePerspective(self.library)
+        if self.session._ui is not None:              # Ctrl+Z in Compare undoes the library's last change
+            import weakref
+            me = weakref.ref(self)              # no strong reference to the window from its own children
+            self.session._ui.attach_library(
+                self.library, lambda: me() is not None and me().stack.currentWidget() is me().compare)
+            self.stack.currentChanged.connect(self.session._ui._sync)
         self.fit = FitPerspective(self.library)
         self.maps = MapsPerspective(self.session)
         for w in (self.reduce, self.check, self.maps, self.fit):      # any perspective can send spectra to Compare
@@ -686,6 +692,16 @@ class MainWindow(QMainWindow):
             return True
         return self.session.confirm_leave("open another project")
 
+    def paint_check_count(self, *_a) -> None:
+        """The rail's Check button: 'Check · 3' while three spectra wait in its list (sending one from Reduce shows
+        here at once), 'Check' when the list is empty."""
+        b = self.rail_buttons.get("check")
+        if b is None:
+            return
+        n = len(self.session.check_queue) if self.session.project is not None else 0
+        b.setText(f"Check · {n}" if n else "Check")
+        b.setAccessibleName(f"Check, {n} waiting" if n else "Check")
+
     # ------------------------------------------------------------------ getting started (Easy mode)
     def _wire_guide(self) -> None:
         ses = self.session
@@ -693,6 +709,8 @@ class MainWindow(QMainWindow):
                     self.library.changed, self.home.opening_changed, self.check.saved, self.report.built,
                     self.fit.fitted):
             sig.connect(self.schedule_guide)          # a bound method: disconnected with the window (never a lambda)
+        for sig in (ses.project_changed, ses.check_queue_changed):
+            sig.connect(self.paint_check_count)       # the rail says how many spectra wait in Check
         self.report.built.connect(self._built)
         self.fit.fitted.connect(self._fitted)
         ses.project_changed.connect(self._project_for_guide)
@@ -1083,6 +1101,8 @@ def create_app(argv: list[str] | None = None) -> QApplication:
     app.setFont(f)
     apply_theme(app)                 # Fusion + palette + style sheet of the light or dark scheme (Settings > appearance)
     follow_system(app)
+    from aurora.app.widgets import install_no_wheel
+    install_no_wheel(app)            # the wheel scrolls the page, never changes a number field or a list
     return app
 
 
