@@ -369,7 +369,7 @@ def test_reduce_titles_by_mode(qapp, easy_demo):
     assert rd.window_card.preset.itemText(0).endswith("(fixed window)")
     mode.set_advanced(True)
     try:
-        assert rd.step_titles()[1:] == ["XRF window", "Stack map", "Zone"]
+        assert rd.step_titles()[1:] == ["XRF window", "Stack map", "Send to Check · the sample's settings per scan"]
         assert "(10 eV/ch nominal)" in rd.window_card.ev_label.text() or "calibrated" in rd.window_card.ev_label.text()
     finally:
         mode.set_advanced(False)
