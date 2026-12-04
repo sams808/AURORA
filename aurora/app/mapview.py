@@ -429,6 +429,10 @@ class MapView(pg.GraphicsLayoutWidget):
         style_plot(self, "map")                                  # navy in both schemes, light axes (the bar's too)
         for ax in ("bottom", "left"):
             self.plot.getAxis(ax).enableAutoSIPrefix(False)      # never "x (mm) (x0.001)"
+            # the tick text space grows, never shrinks: with the aspect locked, an axis that narrows when its
+            # labels get shorter ('3' after '2.8') changes the view's range, which changes the labels again; the
+            # view then jumps back and forth by a pitch during a stroke, and a rectangle's start corner with it
+            self.plot.getAxis(ax).setStyle(autoReduceTextSpace=False)
         self.plot.showGrid(False, False)
         self.image = pg.ImageItem(axisOrder="row-major")
         self.image.setZValue(-10)

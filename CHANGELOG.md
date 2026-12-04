@@ -14,6 +14,9 @@
 - Report, **contents**: *General* (every spectrum ticked Looks OK, as before) or *Finalized (in Compare)*: only the
   spectra in Compare, the samples sent from Reduce or saved from Check; references and other files of Compare are left out. A
   finalized build goes into a folder ending `_finalized` and says so on its cover.
+- Fixed: the map could jump back and forth while a stroke was drawn (its axis narrowed and widened as the tick labels
+  changed, and the locked aspect moved the view each time), so a rectangle drawn next to a sample could start over it
+  and join it. The axes now keep their width.
 
 ## 0.4.5 (2026-12-03)
 - A guide for AI assistants that read the repository or drive AURORA: `aurora/resources/docs/AI_GUIDE.md`, also under
