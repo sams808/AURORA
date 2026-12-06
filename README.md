@@ -98,14 +98,14 @@ AURORA is version 2 of John Bussey's SGM XAS GUI (Washington State University), 
 - **sgm_report**, the beamtime reporting pipeline by **Sami Soudani**, Washington State University: survey pad detection, plate layouts, fixed ROI bins, per-SDD checks, saturation detection and holder reports.
 
 Edge and emission-line energies come from xraydb. AURORA is written for data acquired at the SGM beamline of the
-Canadian Light Source; it was developed in the NOME laboratory, Washington State University, with funding from the
-U.S. Department of Energy. The full credits text, the acknowledgements and the CLS statement for papers with SGM data
-are in `CREDITS.md`.
+Canadian Light Source; it was developed in the NOME laboratory of Prof. John S. McCloy, Washington State University,
+with funding from the U.S. Department of Energy (DOE) under contracts 89304022CEM000015 and 89303925CEM000059. The
+full credits text, the acknowledgements and the CLS statement for papers with SGM data are in `CREDITS.md`.
 
 ## Citing
 
 Cite the version you used through its Zenodo DOI; `CITATION.cff` (GitHub's "Cite this repository") and
-`.zenodo.json` hold the metadata. Authors: Sami Soudani, John Bussey.
+`.zenodo.json` hold the metadata. Authors: Sami Soudani, John Bussey, John S. McCloy.
 
 ## For AI assistants
 
@@ -136,4 +136,4 @@ branding/           logo (SVG, PNG 16-1024, .ico, .icns), wordmark
 docs/               DEVELOPER, DESIGN, make_screenshots.py
 ```
 
-Authors: John Bussey and Sami Soudani.
+Authors: Sami Soudani, John Bussey and John S. McCloy.

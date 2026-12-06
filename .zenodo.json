@@ -12,6 +12,10 @@
       "name": "Bussey, John",
       "affiliation": "Washington State University",
       "orcid": "0000-0002-3760-5914"
+    },
+    {
+      "name": "McCloy, John S.",
+      "affiliation": "Nuclear, Optical, Magnetic, and Electronic Materials Laboratory (NOME), School of Mechanical and Materials Engineering, Washington State University"
     }
   ],
   "license": "MIT",
@@ -54,5 +58,15 @@
       "scheme": "doi"
     }
   ],
-  "notes": "Papers with data measured at the SGM beamline should carry the Canadian Light Source acknowledgement given in CREDITS.md and acknowledge the beamline staff who assisted."
+  "notes": "Papers with data measured at the SGM beamline should carry the Canadian Light Source acknowledgement given in CREDITS.md and acknowledge the beamline staff who assisted. Developed in the Nuclear, Optical, Magnetic, and Electronic Materials Laboratory (NOME) of Prof. John S. McCloy, School of Mechanical and Materials Engineering, Washington State University, with support from the U.S. Department of Energy (DOE). Funding was provided by the U.S. Department of Energy (DOE) under contracts 89304022CEM000015 and 89303925CEM000059.",
+  "contributors": [
+    {
+      "name": "Washington State University",
+      "type": "HostingInstitution"
+    },
+    {
+      "name": "U.S. Department of Energy",
+      "type": "Sponsor"
+    }
+  ]
 }

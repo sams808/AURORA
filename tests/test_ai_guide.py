@@ -100,13 +100,15 @@ def test_it_is_in_the_help_menu_and_llms_txt():
 
 
 @pytest.mark.parametrize("name", ["CITATION.cff", ".zenodo.json"])
-def test_the_citation_metadata_names_this_version_and_both_authors(name):
+def test_the_citation_metadata_names_this_version_and_the_authors(name):
     import json
     import aurora
     text = (ROOT / name).read_text(encoding="utf-8")
     assert "0009-0001-9301-2566" in text and "0000-0002-3760-5914" in text
     if name == ".zenodo.json":
         meta = json.loads(text)
-        assert [c["name"] for c in meta["creators"]] == ["Soudani, Sami", "Bussey, John"] and meta["license"] == "MIT"
+        assert [c["name"] for c in meta["creators"]] == ["Soudani, Sami", "Bussey, John", "McCloy, John S."]
+        assert meta["license"] == "MIT"
     else:
         assert re.search(rf"^version: {re.escape(aurora.__version__)}$", text, flags=re.M)
+        assert re.search(r"family-names: McCloy\s+given-names: John S\.", text)

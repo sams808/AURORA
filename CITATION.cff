@@ -25,6 +25,9 @@ authors:
     given-names: John
     orcid: "https://orcid.org/0000-0002-3760-5914"
     affiliation: Washington State University
+  - family-names: McCloy
+    given-names: John S.
+    affiliation: Washington State University
 version: 0.4.6
 date-released: "2026-12-03"
 license: MIT
