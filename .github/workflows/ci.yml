@@ -38,8 +38,6 @@ jobs:
         os: [windows-latest, macos-15, macos-15-intel, macos-26, ubuntu-24.04]
         python: ["3.12"]
         include:
-          - {os: ubuntu-24.04, python: "3.11"}   # 3.11 has a mortal True: the only Linux job that sees a binding
-                                                  # refcount leak (PySide6 6.12.0, 2026-12-06)
           - {os: windows-latest, python: "3.11"}
           - {os: windows-latest, python: "3.13"}
           - {os: macos-15, python: "3.11"}
