@@ -37,6 +37,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-15, macos-15-intel, macos-26, ubuntu-24.04]
         python: ["3.12"]
+        pins: [""]                       # "" = the newest releases; the include below adds the build pins as its own job
         include:
           - {os: windows-latest, python: "3.11"}
           - {os: windows-latest, python: "3.13"}
@@ -46,7 +47,7 @@ jobs:
           # newest PySide6, so a crash only the builds' version has went unseen for a month (PYSIDE-3469, 2026-12-06)
           - {os: ubuntu-24.04, python: "3.12", pins: build}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 75                  # 808 tests: over 41 min on macos-15-intel (cut at 88 % by a 45-min limit), 34 on windows
+    timeout-minutes: 90                  # 1100 tests: 58-75 min on macos-15-intel (cut at 89 % by a 75-min limit, 2026-12-06)
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
