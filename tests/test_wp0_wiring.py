@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl  # noqa: E402
+from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl  # noqa: E402
 
 from aurora.core import testdata  # noqa: E402
 from aurora.core.model import Project  # noqa: E402
@@ -286,14 +286,15 @@ def test_drop_and_command_line_go_through_open_path(qapp, fake_project, monkeypa
     win.home.open_path = lambda p, quiet=False: calls.append((Path(p), quiet))
     md = QMimeData()
     md.setUrls([QUrl.fromLocalFile(str(fake_project))])
-    enter = QDragEnterEvent(QPointF(5, 5), Qt.CopyAction, md, Qt.LeftButton, Qt.NoModifier)
+    # a QPoint: PySide6 6.11.3 (the frozen builds) has only the QPoint constructor, 6.12 takes a QPointF too
+    enter = QDragEnterEvent(QPoint(5, 5), Qt.CopyAction, md, Qt.LeftButton, Qt.NoModifier)
     win.dragEnterEvent(enter)
     assert enter.isAccepted()
     win.dropEvent(QDropEvent(QPointF(5, 5), Qt.CopyAction, md, Qt.LeftButton, Qt.NoModifier))
     assert calls == [(fake_project, False)]
     empty = QMimeData()
     empty.setText("not a path")
-    ev = QDragEnterEvent(QPointF(5, 5), Qt.CopyAction, empty, Qt.LeftButton, Qt.NoModifier)
+    ev = QDragEnterEvent(QPoint(5, 5), Qt.CopyAction, empty, Qt.LeftButton, Qt.NoModifier)
     ev.ignore()
     win.dragEnterEvent(ev)
     assert not ev.isAccepted()
