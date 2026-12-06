@@ -70,6 +70,7 @@ class Card(QFrame):
         self.body.setContentsMargins(14, 12, 14, 12)
         self.body.setSpacing(8)
         top = QHBoxLayout()
+        self.body.addLayout(top)  # attached before it is filled (PYSIDE-3469)
         top.setSpacing(6)
         self.title = ElidedLabel(title, Qt.ElideRight)
         self.title.setObjectName("cardtitle")
@@ -79,7 +80,6 @@ class Card(QFrame):
         self.header.setSpacing(6)
         top.addLayout(self.header)
         self._top = top
-        self.body.addLayout(top)
         self.help_anchor: str | None = None
         self.help_btn: QToolButton | None = None
         if help_anchor:
@@ -562,14 +562,14 @@ class HeaderRow(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(spacing)
         self.lead = QHBoxLayout()
+        outer.addLayout(self.lead)
         self.lead.setContentsMargins(0, 0, 0, 0)
         self.lead.setSpacing(spacing)
         self.second = QHBoxLayout()
+        outer.addLayout(self.second)  # attached before it is filled (PYSIDE-3469)
         self.second.setContentsMargins(0, 0, 0, 0)
         self.second.setSpacing(spacing)
         self.second.addStretch(1)
-        outer.addLayout(self.lead)
-        outer.addLayout(self.second)
         self.controls = QWidget()
         self.tail = QHBoxLayout(self.controls)
         self.tail.setContentsMargins(0, 0, 0, 0)

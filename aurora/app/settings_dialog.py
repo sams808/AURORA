@@ -88,6 +88,7 @@ class SettingsDialog(QDialog):
         set_help_anchor(self, "10-settings")
         lay = QVBoxLayout(self)
         form = QFormLayout()
+        lay.addLayout(form)  # attached before it is filled (PYSIDE-3469)
         self.form = form
         # Easy rows
         self.appearance = QComboBox()
@@ -128,7 +129,6 @@ class SettingsDialog(QDialog):
         self.cmap = QComboBox(); self.cmap.addItems(COLORMAPS); self.cmap.setCurrentText(get("map_colormap"))
         form.addRow("map colour map", self.cmap)
         self.ref_dir = QLineEdit(get("reference_dir")); form.addRow("reference spectra folder", self.ref_dir)
-        lay.addLayout(form)
         from aurora.app.mode import is_advanced
         note = QLabel("Per-scan choices (detectors, lines, normalisation, I0 source) live with each zone in the session "
                       "file, not here." if is_advanced() else

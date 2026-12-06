@@ -177,6 +177,7 @@ class PreviewPlot(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(4)
         opts = QHBoxLayout()
+        lay.addLayout(opts)  # attached before it is filled (PYSIDE-3469)
         from aurora.app.help_text import HELP, explain
         from aurora.app.widgets import ElidedLabel
         self.show_btn = QToolButton()                   # display toggles, one menu: Advanced mode
@@ -211,7 +212,6 @@ class PreviewPlot(QWidget):
         opts.addStretch(1)
         self.readout = ElidedLabel("", Qt.ElideRight)   # under the plots (added below): the row never wraps
         self.readout.setObjectName("muted")
-        lay.addLayout(opts)
         self.gl = pg.GraphicsLayoutWidget()
         self.top = self.gl.addPlot(row=0, col=0, axisItems={"left": SparseAxis("left")})
         self.mid = self.gl.addPlot(row=1, col=0, axisItems={"left": SparseAxis("left")})

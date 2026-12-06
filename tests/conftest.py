@@ -49,6 +49,39 @@ if sys.platform.startswith("win"):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "allow_excepthook: the test expects exceptions to reach sys.excepthook")
+    _forbid_attaching_filled_layouts()
+
+
+def _forbid_attaching_filled_layouts() -> None:
+    """AURORA attaches a sub-layout to its parent BEFORE filling it. PySide6 < 6.12 (the frozen builds pin 6.11.3)
+    keeps a Python wrapper of every item of a layout that is already filled when addLayout() / addRow() attaches it
+    (PYSIDE-3469); Qt later deletes an item (its widget goes) and the wrapper lives on, and an object created at the
+    same address then crashes the interpreter (the test suite segfaulted at a random test on every OS, 2026-12-06).
+    Any AURORA line that attaches a filled layout fails here, whatever the PySide6 version of the run."""
+    from PySide6.QtWidgets import QBoxLayout, QFormLayout, QGridLayout, QLayout
+
+    root = os.path.normcase(str(Path(__file__).resolve().parents[1] / "aurora"))
+
+    def check(layouts) -> None:
+        for lay in layouts:
+            if isinstance(lay, QLayout) and lay.count():
+                caller = traceback.extract_stack(limit=4)[-3]
+                if os.path.normcase(caller.filename).startswith(root):
+                    raise AssertionError(f"{caller.filename}:{caller.lineno} attaches a layout that already holds "
+                                         f"{lay.count()} items: attach it first, then fill it (PYSIDE-3469)")
+
+    def guard(cls, name) -> None:
+        orig = getattr(cls, name)
+
+        def wrapped(self, *args, **kwargs):
+            check(list(args) + list(kwargs.values()))
+            return orig(self, *args, **kwargs)
+        setattr(cls, name, wrapped)
+
+    for cls, names in ((QBoxLayout, ("addLayout", "insertLayout")), (QGridLayout, ("addLayout",)),
+                       (QFormLayout, ("addRow", "insertRow", "setLayout"))):
+        for name in names:
+            guard(cls, name)
 
 
 class ExceptHookCollector(list):

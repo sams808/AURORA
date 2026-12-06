@@ -345,6 +345,7 @@ class HomePerspective(QWidget):
         root.setSpacing(12)
 
         head = QHBoxLayout()
+        root.addLayout(head)  # attached before it is filled (PYSIDE-3469)
         h1 = QLabel("Home")
         h1.setObjectName("h1")
         sub = ElidedLabel(SUBTITLE[(False, False)], Qt.ElideRight)
@@ -363,7 +364,6 @@ class HomePerspective(QWidget):
         head.addWidget(self.open_btn)
         head.addWidget(self.reload_btn)
         head.addWidget(self.all_days_btn)
-        root.addLayout(head)
 
         self.taskbar = TaskBar(self)
         root.addWidget(self.taskbar)

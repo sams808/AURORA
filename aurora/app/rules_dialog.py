@@ -97,8 +97,9 @@ class RulesDialog(QDialog):
         for k, text in SCOPES:
             self.scope.addItem(text, k)
         self.scope_text = QLineEdit(); self.scope_text.setPlaceholderText("holderA, holderB  or  Group 1, Group 2")
-        sr = QHBoxLayout(); sr.addWidget(self.scope); sr.addWidget(self.scope_text, 1)
-        form.addRow(labelled("applies to", self.scope, "reduce.rules.scope"), sr)
+        sr = QHBoxLayout()
+        form.addRow(labelled("applies to", self.scope, "reduce.rules.scope"), sr)  # attached before it is filled (PYSIDE-3469)
+        sr.addWidget(self.scope); sr.addWidget(self.scope_text, 1)
         explain(self.scope_text, "reduce.rules.scope_text")
         self.edge = QLineEdit(); self.edge.setPlaceholderText("F K")
         form.addRow(labelled("edge", self.edge, "reduce.rules.edge"), self.edge)
@@ -107,15 +108,16 @@ class RulesDialog(QDialog):
         self.span_lo = QDoubleSpinBox(); self.span_hi = QDoubleSpinBox()
         for s in (self.span_lo, self.span_hi):
             s.setRange(0, 100000); s.setDecimals(1); s.setSuffix(unit_suffix("eV")); s.setSpecialValueText("any")
-        spr = QHBoxLayout(); spr.addWidget(self.span_lo); spr.addWidget(QLabel("to")); spr.addWidget(self.span_hi)
-        form.addRow(labelled("energies within", self.span_lo, "reduce.rules.span"), spr)
+        spr = QHBoxLayout()
+        form.addRow(labelled("energies within", self.span_lo, "reduce.rules.span"), spr)  # attached before it is filled (PYSIDE-3469)
+        spr.addWidget(self.span_lo); spr.addWidget(QLabel("to")); spr.addWidget(self.span_hi)
         explain(self.span_hi, "reduce.rules.span")
         self.flag_boxes = {}
         fr = QHBoxLayout()
+        form.addRow(QLabel("flagged"), fr)  # attached before it is filled (PYSIDE-3469)
         for k, text in FLAG_KINDS:
             c = QCheckBox(text); fr.addWidget(c); self.flag_boxes[k] = c
             explain(c, "reduce.rules.flags")
-        form.addRow(QLabel("flagged"), fr)
         # the fields a rule writes: a tick per field and its value
         grid = QGridLayout()
         self.use: dict[str, QCheckBox] = {}
@@ -184,6 +186,7 @@ class RulesDialog(QDialog):
         header_tips(self.table, {i: f"reduce.rules.col.{i}" for i in range(len(TABLE_HEAD))})
         root.addWidget(self.table, 2)
         bb = QHBoxLayout()
+        root.addLayout(bb)  # attached before it is filled (PYSIDE-3469)
         self.apply_btn = QPushButton("Apply now"); self.apply_btn.setObjectName("primary")
         self.apply_btn.clicked.connect(self.apply_now)
         self.save_btn = QPushButton("Save as default"); self.save_btn.clicked.connect(self.save_default)
@@ -192,7 +195,6 @@ class RulesDialog(QDialog):
         box.rejected.connect(self.reject)
         explain_buttons(box)
         bb.addWidget(box)
-        root.addLayout(bb)
         explain_all([(self.rule_list, "reduce.rules.list"), (self.add_btn, "reduce.rules.add"),
                      (self.remove_btn, "reduce.rules.remove"), (self.up_btn, "reduce.rules.up"),
                      (self.down_btn, "reduce.rules.down"), (self.override, "reduce.rules.override"),

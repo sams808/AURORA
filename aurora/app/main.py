@@ -152,6 +152,7 @@ class MainWindow(QMainWindow):
         outer.addWidget(self._banner())
 
         body = QHBoxLayout()
+        outer.addLayout(body, 1)  # attached before it is filled (PYSIDE-3469)
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
         body.addWidget(self._rail())
@@ -184,7 +185,6 @@ class MainWindow(QMainWindow):
         for w in self.pages.values():
             self.stack.addWidget(w)
         body.addWidget(self.stack, 1)
-        outer.addLayout(body, 1)
         self.setCentralWidget(central)
         self.statusBar().showMessage(f"{APP_NAME} {__version__}")
         from aurora.app.widgets import TaskBar

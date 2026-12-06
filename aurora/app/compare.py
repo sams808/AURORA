@@ -193,6 +193,7 @@ class ComparePerspective(QWidget):
         root.setContentsMargins(16, 14, 16, 14)
         root.setSpacing(12)
         head = QHBoxLayout()
+        root.addLayout(head)  # attached before it is filled (PYSIDE-3469)
         h1 = QLabel("Compare"); h1.setObjectName("h1")
         self.subtitle = sub = ElidedLabel(say("compare.subtitle"), Qt.ElideRight); sub.setObjectName("muted")
         head.addWidget(h1); head.addWidget(sub, 1)
@@ -210,7 +211,6 @@ class ComparePerspective(QWidget):
             self.head_buttons[text] = b
         self.export_btn = self.head_buttons["Export…"]
         self.figure_btn = self.head_buttons["Figure size…"]
-        root.addLayout(head)
 
         split = QSplitter(Qt.Horizontal)
         self.library_card = left = Card("Library", help_anchor="62-the-table")

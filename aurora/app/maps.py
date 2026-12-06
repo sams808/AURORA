@@ -146,6 +146,7 @@ class MapsPerspective(QWidget):
         root.setContentsMargins(16, 14, 16, 14)
         root.setSpacing(12)
         head = QHBoxLayout()
+        root.addLayout(head)  # attached before it is filled (PYSIDE-3469)
         h1 = QLabel("Maps"); h1.setObjectName("h1")
         sub = ElidedLabel("the full hypercube of a stack: any emission window, any energy, any region", Qt.ElideRight)
         sub.setObjectName("muted")
@@ -158,7 +159,6 @@ class MapsPerspective(QWidget):
         self.load_btn = QPushButton("Load hypercube"); self.load_btn.setObjectName("primary"); self.load_btn.clicked.connect(self.load)
         head.addWidget(self.load_btn)
         self.status = ElidedLabel("", Qt.ElideRight); self.status.setObjectName("muted"); head.addWidget(self.status, 1)
-        root.addLayout(head)
         self.taskbar = TaskBar(self)
         root.addWidget(self.taskbar)
 
@@ -197,12 +197,12 @@ class MapsPerspective(QWidget):
         ctl.addWidget(pair(labelled("ROI", self.roi_mode, "maps.roi"), self.roi_mode))
         root.addWidget(ctl_box)
         erow = QHBoxLayout()
+        root.addLayout(erow)  # attached before it is filled (PYSIDE-3469)
         self.energy = QSlider(Qt.Horizontal); self.energy.setRange(0, 0)
         erow.addWidget(labelled("energy", self.energy, "maps.energy")); erow.addWidget(self.energy, 1)
         self.energy_label = QLabel("-"); erow.addWidget(self.energy_label)
         self._fix_energy_label()
         self.avg = QCheckBox("average over energies"); erow.addWidget(self.avg)
-        root.addLayout(erow)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._explore_tab(), "Explore")
@@ -387,12 +387,12 @@ class MapsPerspective(QWidget):
     def _elements_tab(self) -> QWidget:
         w = QWidget(); lay = QVBoxLayout(w)
         row = QHBoxLayout()
+        lay.addLayout(row)  # attached before it is filled (PYSIDE-3469)
         b = QPushButton("Draw the elemental maps (every fixed line)"); b.clicked.connect(self.draw_elements); row.addWidget(b)
         self.draw_el_btn = b
         self.el_export = QPushButton("Export PyMca 4D (_Elemental_PyMca.h5)…"); self.el_export.clicked.connect(self._export_4d); row.addWidget(self.el_export)
         explain_all([(b, "maps.draw_elements"), (self.el_export, "maps.export_4d")])
         row.addStretch(1)
-        lay.addLayout(row)
         self.el_layout = pg.GraphicsLayoutWidget()
         style_plot(self.el_layout, "map")
         lay.addWidget(self.el_layout, 1)
@@ -401,6 +401,7 @@ class MapsPerspective(QWidget):
     def _rgb_tab(self) -> QWidget:
         w = QWidget(); lay = QVBoxLayout(w)
         row = QHBoxLayout()
+        lay.addLayout(row)  # attached before it is filled (PYSIDE-3469)
         self.rgb_lines = []
         for k, name in enumerate(("R", "G", "B")):
             c = QComboBox()
@@ -410,7 +411,6 @@ class MapsPerspective(QWidget):
         self.draw_rgb_btn = b
         explain(b, "maps.draw_rgb")
         row.addStretch(1)
-        lay.addLayout(row)
         self.rgb_view = MapView(); self.rgb_view.set_tool("navigate"); self.rgb_view.set_lookup(None)   # RGB, no colour map
         lay.addWidget(self.rgb_view, 1)
         return w
