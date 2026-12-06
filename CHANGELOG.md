@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: on Linux with Python 3.11, pip could install PySide6 6.12.0, whose Linux wheels drop a reference to
+  `True` at every signal emit; the interpreter then aborts ("deallocating True") after enough Qt events.
+  6.12.0 is now excluded, and CI runs the tests on Linux with Python 3.11. The installed builds (6.11.3) and
+  Windows were never affected.
+
 ## 0.4.6 (2026-12-03)
 - Compare, normalisation windows: the pre / post boxes under the table show the selected row's windows and apply a
   change at once to the selected rows (only the value changed; the diagnostics plot follows). **Apply** still sets

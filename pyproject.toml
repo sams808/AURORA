@@ -15,11 +15,13 @@ dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
     "h5py>=3.10",
-    # 6.9.1 paints no pyqtgraph curves or images at all (verified 2026-11-06); 6.12.0 works; 6.12.1 shifts the value
+    # 6.9.1 paints no pyqtgraph curves or images at all (verified 2026-11-06); 6.12.0's Linux wheels lose a reference
+    # to True at every Python Signal.emit, so Python 3.11 aborts after a few dozen emits (3.12+ has an immortal True;
+    # measured 2026-12-06 in WSL with a 20-line script, 6.11.3 loses none); 6.12.1 shifts the value
     # of every spin box 9 px right of its line-edit neighbours and its PySide6 distribution no longer owns the
     # PySide6 modules (the licence list missed it): both measured on 2026-12-03 (tests/test_readability.py,
     # tests/test_licences.py). The application builds use packaging/constraints.txt.
-    "PySide6>=6.10,!=6.12.1",
+    "PySide6>=6.10,!=6.12.0,!=6.12.1",
     "pyqtgraph>=0.13",
     "matplotlib>=3.8",
     "xraydb>=4.5",
