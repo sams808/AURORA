@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.7 (2026-12-06)
+- Fixed two rare crashes of the installed application, whose Qt for Python is PySide6 6.11.3: a panel whose layout was
+  attached after it was filled could crash when it was rebuilt (PYSIDE-3469, fixed in PySide6 6.12), and closing a plot
+  or map could crash when Python freed its right-click menu. Every layout is now attached before it is filled (a test
+  fails on any that is not), and each plot's menu is deleted by Qt with its plot.
+- CI also runs the tests with the versions the installers ship (`packaging/constraints.txt`); the other test jobs take
+  the newest versions, which is how both crashes went unseen.
+- PySide6 6.12.0 is excluded on Linux with Python 3.11 (its Linux wheels lose a reference at every signal, and Python
+  3.11 aborts); 6.12.1 stays excluded everywhere.
+- John S. McCloy is credited as the third author (citation metadata, About, README), with the U.S. Department of Energy
+  contract numbers.
+
 ## 0.4.6 (2026-12-03)
 - Compare, normalisation windows: the pre / post boxes under the table show the selected row's windows and apply a
   change at once to the selected rows (only the value changed; the diagnostics plot follows). **Apply** still sets

@@ -20,8 +20,8 @@ dependencies = [
     # licence list missed it): both measured on 2026-12-03 (tests/test_readability.py, tests/test_licences.py).
     # 6.12.0's LINUX wheels lose a reference to True at every Python Signal.emit: Python 3.11 aborts after a few dozen
     # emits, 3.12+ is safe (an immortal True). Measured 2026-12-06 in WSL with a 20-line script; the Windows wheel
-    # loses none. So 6.12.0 is excluded only there. Not everywhere: 6.11.3, what pip picks then, segfaults the test
-    # suite at a random point on every OS (CI 2026-12-06), so the tests keep 6.12.0 where it is safe.
+    # loses none. So 6.12.0 is excluded only there. 6.11.3 (the installers' version, packaging/constraints.txt) is
+    # allowed: its two crashes in AURORA were fixed in 0.4.7, and CI runs the tests on it (build pins job).
     # The application builds use packaging/constraints.txt.
     "PySide6>=6.10,!=6.12.1; sys_platform != 'linux' or python_version >= '3.12'",
     "PySide6>=6.10,!=6.12.0,!=6.12.1; sys_platform == 'linux' and python_version < '3.12'",

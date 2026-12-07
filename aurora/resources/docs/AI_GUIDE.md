@@ -5,7 +5,7 @@ use it, or drives it (GUI, command line or Python). It states what AURORA does, 
 what it does not do, and what has to be checked to obtain accurate spectra. People are better served by the User
 guide, the Manual and the Tutorials (Help menu).
 
-- Describes: AURORA 0.4.6. The Python package is `aurora` (distribution `aurora-sgm`).
+- Describes: AURORA 0.4.7. The Python package is `aurora` (distribution `aurora-sgm`).
 - Get this file: `aurora ai-guide` prints it, `aurora ai-guide --path` prints where it is. In the repository it is
   `aurora/resources/docs/AI_GUIDE.md`; `llms.txt` at the repository root points here.
 - Order of authority when sources disagree: the code, then this guide, then MANUAL.md. Section 17 lists the known
@@ -690,7 +690,7 @@ Most are in `aurora/core/constants.py`; the windows are in `aurora/core/stack.py
 - Stitched stacks are not saved; deconvolution is display only; RGB ignores / I0.
 - Builds: Windows (x64; ARM via emulation tested) and macOS 15 or later (Apple silicon and Intel); no Linux installer
   (source install works; Linux is tested in CI). Python 3.11 or newer for a source install; PySide6 6.12.1 is
-  excluded.
+  excluded, and 6.12.0 on Linux with Python 3.11.
 
 ## 16. Rules for an AI driving AURORA
 

@@ -28,8 +28,8 @@ authors:
   - family-names: McCloy
     given-names: John S.
     affiliation: Washington State University
-version: 0.4.6
-date-released: "2026-12-03"
+version: 0.4.7
+date-released: "2026-12-06"
 license: MIT
 repository-code: "https://github.com/sams808/AURORA"
 url: "https://github.com/sams808/AURORA"
